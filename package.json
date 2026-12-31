@@ -1,0 +1,20 @@
+{
+  "name": "poe2-begleiter",
+  "productName": "PoE2 Begleiter",
+  "version": "1.19.0",
+  "description": "Deutsches Begleit-Overlay fuer Path of Exile 2: Builds, Skilltree-Reihenfolge und Item-Bewertung",
+  "main": "app/main.js",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/run.js",
+    "paket": "node tools/paket.js"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2"
+  },
+  "dependencies": {
+    "koffi": "^2.16.4"
+  }
+}

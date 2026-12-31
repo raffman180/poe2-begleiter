@@ -1,0 +1,15 @@
+# Private Daten: Charaktere, Einstellungen, Cookies der Handelsseite, Protokolle
+/daten/
+# Eigene Baum-Plaene
+/app/engine/mein.js
+# Bilder aus dem Spiel, Rechte bei Grinding Gear Games. Ohne sie zeigt das Programm nur die Namen der Waehrungen
+/app/data/chaos.webp
+/app/data/ex.webp
+/app/data/div.webp
+# Wird mit "npm install" geholt oder mit "npm run paket" gebaut
+/node_modules/
+/fertig/
+__pycache__/
+# Verknuepfungen enthalten den Ordner dieses PCs
+*.lnk
+*.log

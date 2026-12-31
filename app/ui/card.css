@@ -1,0 +1,80 @@
+/* Item-Karte: im Spiel, neben der Handelsseite und in der App.
+   Aufbau: oben die Antworten (.ans: Note, Preis, was tun), darunter die Einzelheiten. Gold heisst immer Preis, Gruen und Rot besser und schlechter, die Farbe des Builds nur Knoepfe und Auswahl. */
+.q3, .up { color: var(--good); } .q2 { color: var(--warn); } .q1 { color: var(--dim); } .dn { color: var(--bad); }
+.why.line { width: 100%; }
+/* Alles andere gilt nur in der Karte. So stoert es nichts, was in der App zufaellig gleich heisst. */
+@scope (.ic) {
+:scope { --x: 12px; line-height: 1.4; }
+:scope .sec { padding: 9px var(--x); border-top: 1px solid var(--line); }
+:scope [hidden] { display: none; }
+.ans { background: var(--ans, rgba(255, 255, 255, .035)); }
+.ans > .sec { border-top: 0; padding-top: 0; }
+/* Kopf */
+.ic-top { display: flex; gap: 10px; padding: 11px var(--x) 10px; align-items: center; }
+.ic-top > div { min-width: 0; flex: 1; }
+.ic-top .grade { width: 42px; height: 42px; font-size: 24px; border-width: 2.5px; }
+.ic-top strong { display: block; font: 600 1.28em/1.2 var(--serif); overflow-wrap: anywhere; }
+.ic-top .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ic-top .sub { color: var(--dim); }
+.ic-top .late { color: var(--bad); white-space: nowrap; }
+.ic-top .x { align-self: flex-start; display: flex; align-items: center; gap: 5px; width: auto; height: 24px; padding: 0 4px; margin: -3px -5px 0 0; color: var(--dim); }
+.ic-top .x kbd { font-weight: 500; font-size: .78em; background: transparent; border-color: var(--line2); }
+.ic-top .x:hover { color: var(--text); }
+:scope svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+/* Punkte zwischen den Angaben: bricht die Zeile um, verschwindet der Punkt am Zeilenanfang */
+.ic-top .dots { display: block; overflow: hidden; } .dots > span { display: flex; flex-wrap: wrap; margin-left: -14px; } .dots i { font-style: normal; padding-left: 14px; position: relative; } .dots i::before { content: "·"; position: absolute; left: 5px; color: var(--dim); }
+/* Preis */
+.wl, .wn, .wr { display: flex; justify-content: space-between; gap: 10px; }
+.wl { color: var(--soft); } .wl span + span { text-align: right; } .wl b { font-weight: 650; }
+.wn { align-items: baseline; justify-content: flex-start; flex-wrap: wrap; gap: 0 7px; font-variant-numeric: lining-nums tabular-nums; }
+.wn b { font: 600 2.45em/1.18 var(--serif); font-variant-numeric: lining-nums; white-space: nowrap; }
+.wn > span { font-size: 1.12em; } .wn > * { white-space: nowrap; }
+.wn small { margin-left: auto; font-size: 1em; color: var(--soft); text-align: right; }
+.coin { width: 1.6em; height: 1.6em; vertical-align: -.28em; margin: -.2em .25em -.2em 0; filter: brightness(1.25); } /* so gross wie die Zeile, sonst waechst sie */
+.wait { color: var(--dim); }
+.wr { position: relative; padding-top: 11px; color: var(--dim); font-variant-numeric: lining-nums tabular-nums; } .wr b { color: var(--text); font-weight: 650; }
+.wr::before { content: ""; position: absolute; inset: 4px 0 auto; height: 3px; border-radius: 3px; background: var(--line2); }
+.wr i { position: absolute; top: 0; left: calc((100% - 11px) * var(--at, 0)); width: 11px; height: 11px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 2.5px var(--ground, #1a1d22); }
+.wt { color: var(--dim); padding-top: 4px; text-wrap: pretty; } .wt b { font-weight: 650; } .nb { white-space: nowrap; }
+.spark { width: 80px !important; height: 22px !important; color: var(--soft); align-self: center; } .spark.up { color: var(--good); } .spark.dn { color: var(--bad); } .spark circle { fill: currentColor; stroke: none; }
+/* Was tun */
+:scope .you > b { font-weight: 500; color: var(--soft); } .you > span:not(.q1) { font-weight: 650; } .you .yes { color: var(--good); } :scope .chg { padding-top: 2px; }
+/* Ansichten */
+.ct { display: flex; gap: 18px; padding: 0 var(--x); background: var(--ans, rgba(255, 255, 255, .035)); border-bottom: 1px solid var(--line); }
+.ct button { border: 0; background: transparent; color: var(--soft); padding: 5px 0 6px; border-bottom: 2px solid transparent; margin-bottom: -1px; } .ct button:hover { color: var(--text); }
+.ct [aria-pressed=true] { color: var(--text); font-weight: 600; border-color: var(--ak); }
+:scope .ct + .sec { border-top: 0; }
+/* Werte */
+:scope .mods { padding-top: 7px; }
+.grp { color: var(--dim); padding: 6px 0 1px; } .mods > .grp:first-child { padding-top: 0; }
+.mod { display: grid; grid-template-columns: minmax(0, 1fr) auto 6.2em; gap: 8px; align-items: baseline; width: 100%; padding: 2.5px 0; border: 0; background: transparent; text-align: left; color: var(--soft); }
+.tune .mod { grid-template-columns: 15px minmax(0, 1fr) auto 6.2em; }
+.mod b { font-weight: 650; color: var(--text); } .mod em { font-style: normal; white-space: nowrap; text-align: right; font-variant-numeric: lining-nums tabular-nums; }
+.mod .sum { color: var(--text); font-weight: 650; }
+.mod.pay > span { color: var(--text); } .by { color: var(--gold); font-weight: 650; }
+.nolv .lv { display: none; } .nolv .mod { grid-template-columns: minmax(0, 1fr) auto; } .nolv.tune .mod { grid-template-columns: 15px minmax(0, 1fr) auto; }
+.lv { color: var(--dim); }
+.lv i { display: inline-block; vertical-align: .24em; width: 22px; height: 3px; margin-right: 7px; border-radius: 3px; background: linear-gradient(90deg, currentColor var(--p), var(--line) var(--p)); }
+.lv.hi { color: var(--good); }
+.hint { color: var(--dim); padding-top: 6px; }
+button.mod:hover > span { color: var(--ak); } .tune button.mod[aria-pressed=true] > span { color: var(--text); }
+.tick { width: 15px; height: 15px; align-self: start; margin-top: .14em; border: 1.5px solid var(--dim); border-radius: 4px; position: relative; } [aria-pressed=true] > .tick { background: var(--ak); border-color: var(--ak); } [aria-pressed=true] > .tick::after { content: ""; position: absolute; left: 3.5px; top: .5px; width: 4px; height: 8px; border: solid var(--ak-ink); border-width: 0 2px 2px 0; transform: rotate(42deg); }
+/* Suche */
+.offers .wt { padding: 7px 0 8px; }
+.go2 { display: flex; gap: 6px; } :scope .btn.go { flex: 1; justify-content: center; } .btn.go.q { background: var(--panel2); color: var(--text); font-weight: 600; } .btn.go.q kbd { background: transparent; border-color: var(--line2); color: var(--soft); } .go2 [data-a=tune] { padding: 6px 9px; } .go2 [aria-pressed=true] { color: var(--ak); box-shadow: inset 0 0 0 1.5px var(--ak); }
+.btn:disabled { opacity: .5; }
+.seg3 { display: flex; border: 1px solid var(--line2); border-radius: 7px; overflow: hidden; } .seg3 button { flex: 1; border: 0; background: transparent; padding: 5px 4px; color: var(--soft); } .seg3 button + button { border-left: 1px solid var(--line2); }
+.seg3 button:hover { color: var(--text); } .seg3 [aria-pressed=true] { background: var(--panel2); color: var(--text); font-weight: 600; }
+/* Vergleich und Einzelheiten */
+:scope table { width: 100%; border-collapse: collapse; font-variant-numeric: lining-nums tabular-nums; } :scope td { padding: 2px 0; vertical-align: top; } :scope td:last-child { text-align: right; white-space: nowrap; padding-left: 10px; }
+.vs > .wl b { font-weight: 600; color: var(--text); } .vs table { margin-top: 5px; } .vs th { font-weight: 400; color: var(--dim); text-align: right; padding: 0 0 2px 10px; white-space: nowrap; }
+.vs td:not(:first-child) { text-align: right; white-space: nowrap; padding-left: 10px; } .vs td.up, .vs td.dn { font-weight: 650; } .vs .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .vs .lost { padding-top: 5px; }
+:scope .tabs { display: flex; gap: 6px; padding: 6px 0 5px; } :scope .tabs .btn { padding: 3px 10px; } :scope .tabs .on { background: var(--ak); color: var(--ak-ink); }
+:scope .dps { display: flex; justify-content: space-between; gap: 10px; } :scope .dps b { font: 600 1.4em/1.2 var(--serif); font-variant-numeric: lining-nums; } :scope .dps span + span { text-align: right; }
+.bar { height: 6px; border-radius: 9px; background: var(--panel2); margin-top: 6px; position: relative; overflow: hidden; } .bar i { position: absolute; inset: 0 auto 0 0; background: var(--ak); border-radius: 9px; }
+:scope .gr { padding-top: 3px; }
+:scope ul, :scope ol { list-style: none; padding: 0; } :scope li { padding: 1.5px 0 1.5px 18px; position: relative; } :scope li::before { position: absolute; left: 1px; font-weight: 700; }
+:scope .gd li::before { content: "+"; color: var(--good); } :scope .bd li::before { content: "−"; color: var(--bad); } :scope .tp li::before { content: "›"; color: var(--ak); }
+:scope .st { padding-left: 20px; } .st li { list-style: decimal; } :scope .st li { padding: 2px 0 2px 2px; } .st li::marker { color: var(--dim); }
+:scope .acts { display: flex; flex-wrap: wrap; gap: 6px; padding: 9px var(--x); border-top: 1px solid var(--line); align-items: center; } :scope .acts .btn { padding: 6px 9px; }
+}
