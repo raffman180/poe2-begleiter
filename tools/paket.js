@@ -12,7 +12,8 @@ const to = path.resolve(process.argv[2] || path.join(root, 'fertig')), out = pat
 const PRIVATE = ['app/engine/mein.js', 'app/data/chaos.webp', 'app/data/ex.webp', 'app/data/div.webp'].map(f => path.join(root, f));
 
 fs.rmSync(out, { recursive: true, force: true }); fs.rmSync(zip, { force: true }); fs.mkdirSync(app, { recursive: true });
-const dist = path.join(root, 'node_modules', 'electron', 'dist'), rel = f => path.relative(dist, f).replace(/\\/g, '/');
+// require('electron') laedt Electron, falls es nach "npm install" noch fehlt
+const dist = path.dirname(require('electron')), rel = f => path.relative(dist, f).replace(/\\/g, '/');
 fs.cpSync(dist, out, { recursive: true, filter: f => !/^locales\/(?!de\.pak|en-US\.pak)/.test(rel(f)) && rel(f) !== 'resources/default_app.asar' });
 fs.renameSync(path.join(out, 'electron.exe'), path.join(out, 'PoE2 Begleiter.exe'));
 fs.cpSync(path.join(root, 'app'), path.join(app, 'app'), { recursive: true, filter: f => !PRIVATE.includes(f) });
