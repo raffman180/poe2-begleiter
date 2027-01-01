@@ -387,7 +387,7 @@ class Core {
   plain(it, old, all, level, c, slot) {
     if (it.flags.unid || !all) return {};
     const o = old && this.items.general(old, level, this.stock), base = { grade: all.grade, score: all.score };
-    if (o && old.cls !== it.cls && it.slot === 'weapon') return { ...base, verdict: it.reqLevel > level ? this.items.advice(it, all.score, level) : `Andere Waffenart als deine (${CLASS_DE[old.cls] || old.cls}). Lohnt sich nur, wenn deine Skills damit gehen` };
+    if (o && old.cls !== it.cls && it.slot === 'weapon') return { ...base, verdict: this.items.otherKind(it, old, level) };
     const x = o && this.items.compare(it, old, this.styles(it, c), level, this.me(c, slot, null, level)), other = o && !x;
     return { ...base, verdict: other ? this.items.otherKind(it, old, level) : this.items.advice(it, all.score, level, x), ...(x ? { compare: { ...x, old: { name: old.name, score: o.score, grade: o.grade } } } : {}) };
   }
@@ -489,6 +489,19 @@ class Core {
     }
     return o;
   }
+  /** Gehen diese beiden zusammen in ein Waffenset? Neben eine Zweihandwaffe passt nichts, nur zum Bogen ein Koecher. Mit "Blut des Riesen" geht es auch bei Schwert, Axt und Streitkolben. */
+  together(a, b, c) {
+    const two = [a, b].filter(x => x && TWO_HANDS.has(x.cls)); if (!two.length || [a, b].some(x => x?.cls === 'Quiver') && two[0].cls === 'Bow') return true;
+    return two.every(x => /^Two Hand/.test(x.cls)) && c.taken.some(id => (this.tree.nodes[id]?.e || []).some(e => /Two-Handed Axes, Maces and Swords in one hand/i.test(e)));
+  }
+  /** Die andere Hand im selben Waffenset. */
+  partner(s) { return /^weapon/.test(s) ? s.replace('weapon', 'offhand') : /^offhand/.test(s) ? s.replace('offhand', 'weapon') : null; }
+  /** Was fuer eine Zweihandwaffe weichen musste, kommt zurueck, wenn wieder Platz ist. */
+  handBack(s, c) {
+    const o = this.partner(s), was = o && c.before?.[o]; if (!was || c.gear[o] || Object.values(c.gear).includes(was)) return;
+    if (c.gear[s] && !this.together(this.items.parse(c.gear[s]), this.items.parse(was), c)) return;
+    c.gear[o] = was; delete c.before[o];
+  }
   equip(text, slot, c = this.char()) {
     const it = this.items.parse(text);
     if (!c || !it || !it.slot) return false;
@@ -503,11 +516,12 @@ class Core {
       if (from) { // lag im falschen Waffenset: dort kommt zurueck, was vorher gespeichert war
         delete c.gear[from];
         if (b4[from] && !Object.values(c.gear).includes(b4[from])) c.gear[from] = b4[from];
-        delete b4[from];
+        delete b4[from]; this.handBack(from, c);
       }
       if (old && old !== it.raw) b4[s] = old; // fuer "Trage ich nicht"
     }
     c.gear[s] = it.raw;
+    const o = this.partner(s); if (o && c.gear[o] && !this.together(it, this.items.parse(c.gear[o]), c)) { b4[o] = c.gear[o]; delete c.gear[o]; }
     return s;
   }
   /** Doch nicht getragen: Platz leeren, oder das zurueckholen, was vorher dort gespeichert war. */
@@ -515,8 +529,8 @@ class Core {
     if (!c?.gear[slot]) return null;
     const old = c.before?.[slot]; delete c.gear[slot];
     if (c.before) delete c.before[slot];
-    if (!old || Object.values(c.gear).includes(old)) return null;
-    c.gear[slot] = old;
+    if (!old || Object.values(c.gear).includes(old)) { this.handBack(slot, c); return null; }
+    c.gear[slot] = old; this.handBack(slot, c);
     return this.items.parse(old).name;
   }
   /** Letztes Speichern ganz zuruecknehmen, auch wenn dabei getauscht wurde. */

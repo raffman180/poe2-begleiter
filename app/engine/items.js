@@ -40,6 +40,7 @@ const L = {
   grants: /^(Gewährt Fertigkeit|Grants Skill): (.*)$/,
   gemLevel: /^(Stufe|Level): (\d+)/,
   stack: /^(Stapelgröße|Stack Size): /,
+  note: /^(Hinweis|Note): (.*)$/,
 };
 const RARITY = {
   Normal: 'normal', Magisch: 'magic', Magic: 'magic', Selten: 'rare', Rare: 'rare', Einzigartig: 'unique', Unique: 'unique',
@@ -58,6 +59,12 @@ const range = s => {
   let lo = 0, hi = 0;
   for (const m of s.matchAll(/([\d.,]*\d)\s*[-–]\s*([\d.,]*\d)/g)) { lo += num(m[1]); hi += num(m[2]); }
   return [lo, hi];
+};
+
+/** Verlangter Preis aus "~b/o 1 chaos" oder "~price 1/2 divine": { n, unit }. null bei anderem Text oder anderer Waehrung. */
+const askedOf = s => {
+  const m = s.match(/^~(?:b\/o|price) (\d+(?:[.,]\d+)?)(?:\/(\d+(?:[.,]\d+)?))? ([a-z-]+)/i), unit = m && { chaos: 'chaos', exalted: 'ex', exa: 'ex', ex: 'ex', divine: 'div', div: 'div' }[m[3].toLowerCase()], n = m && num(m[1]) / (m[2] ? num(m[2]) : 1);
+  return unit && n > 0 && isFinite(n) ? { n, unit } : null;
 };
 
 const WEAPONS = new Set(['Trap', 'Dagger', 'Claw', 'Bow', 'Crossbow', 'Spear', 'Flail', 'Quarterstaff', 'Talisman', 'One Hand Mace',
@@ -129,11 +136,11 @@ const CAT_DE = {
 // Werte, die auf jedem Item dasselbe bedeuten und deshalb eine kurze Bezeichnung bekommen
 const PLAIN = new Set(['life', 'lifep', 'regen', 'mana', 'manap', 'manareg', 'ms', 'fire', 'cold', 'light', 'chaosres', 'str', 'dex', 'int', 'aspd', 'cspd', 'acc', 'spelldmg', 'rarity']);
 const ORDER = ['dps', 'dpsphys', 'dpsele', 'dpschaos', 'crit', 'aps', 'arm', 'eva', 'es', 'ward', 'block', 'spirit', 'ms', 'life', 'lifep', 'fire', 'cold', 'light', 'chaosres', 'str', 'dex', 'int'];
-/** Aus "+1 zur Stufe aller Fallen-Fertigkeiten" wird "Stufe aller Fallen-Fertigkeiten". */
-const nameOf = (text, value) => {
+/** Aus "+1 zur Stufe aller Fallen-Fertigkeiten" wird "Stufe aller Fallen-Fertigkeiten". low: Der Wert ist gut, wenn er sinkt, dann heisst die Zeile "Verringerte ...". */
+const nameOf = (text, value, low) => {
   const n = '[+-]?\\d+(?:[.,]\\d+)?', cut = text.replace(new RegExp(`^(?:(?:Erhaltet|Gewährt|Bewirkt|Regeneriert|Hat|Gain|Grants|Causes|Has) )?${n}%? (?:zur |zu |to |erhöhten )?`), '');
   let s = cut !== text ? cut : text.replace(new RegExp(`${n}(?: (?:bis|to) ${n})?`), 'X');
-  if (value < 0) s = s.replace(/^verringert/, 'erhöht').replace(/^reduced/, 'increased');
+  if (low) s = s.replace(/^erhöht/, 'verringert').replace(/^increased/, 'reduced'); else if (value < 0) s = s.replace(/^verringert/, 'erhöht').replace(/^reduced/, 'increased');
   return s.charAt(0).toUpperCase() + s.slice(1);
 };
 
@@ -213,7 +220,8 @@ class Items {
     it.name = head[0] || ''; it.baseText = head[1] || head[0] || '';
     this.findBase(it);
 
-    for (const sec of secs.slice(1)) this.section(sec, it);
+    // Liegt das Item beim eigenen Haendler, steht ganz unten der verlangte Preis: "Hinweis: ~b/o 1 chaos". Das ist kein Wert vom Item
+    for (const sec of secs.slice(1)) { const own = sec.filter(l => !L.note.test(l)); if (own.length < sec.length) it.asked = askedOf(sec.find(l => L.note.test(l)).match(L.note)[2]); if (own.length) this.section(own, it); }
     if (it.base) it.cls = it.base.c;
     it.slot = it.cls ? slotOf(it.cls) : null;
     it.kind = it.rarity === 'gem' ? 'gem' : it.base ? 'gear' : it.gem ? 'gem' : 'other';
@@ -713,17 +721,22 @@ class Items {
 
   /** Rat in Worten. c = Vergleich mit dem getragenen Item, ohne Vergleich leer. */
   advice(it, score, level, c) {
-    if (it.reqLevel && it.reqLevel > level) return `Aufheben: ab Stufe ${it.reqLevel} tragbar`;
+    const n = it.reqLevel > level ? it.reqLevel : 0; // erst spaeter tragbar
     if (c) {
-      const t = c.delta >= 8 ? 'Anziehen, klar besser' : c.delta >= 3 ? 'Etwas besser' : c.later >= 8 && c.delta > -12 ? 'Erst verbessern, dann ist es besser' : c.delta > -3 ? 'Etwa gleich gut' : 'Behalte dein altes';
+      const k = c.delta >= 8 ? 0 : c.delta >= 3 ? 1 : c.later >= 8 && c.delta > -12 ? 2 : c.delta > -3 ? 3 : 4;
+      const t = n ? [`Aufheben: ab Stufe ${n} klar besser als deins`, `Aufheben: ab Stufe ${n} etwas besser als deins`, `Aufheben: ab Stufe ${n}, erst verbessern, dann ist es besser`, `Ab Stufe ${n} nur etwa gleich gut wie deins`, `Behalte dein altes, auch ab Stufe ${n}`][k]
+        : ['Anziehen, klar besser', 'Etwas besser', 'Erst verbessern, dann ist es besser', 'Etwa gleich gut', 'Behalte dein altes'][k];
       return c.special ? `${t} (ohne Sondereffekte gerechnet)` : t;
     }
+    if (n) return score >= 50 || it.rarity === 'unique' ? `Aufheben: ab Stufe ${n} tragbar` : score >= 33 ? `Geht als Übergang, aber erst ab Stufe ${n}` : `Nicht aufheben: erst ab Stufe ${n} tragbar und dann schwach`;
     return score >= 68 ? 'Anziehen' : score >= 50 ? 'Gut brauchbar' : score >= 33 ? 'Geht als Übergang' : 'Nur, wenn der Platz leer ist';
   }
 
   /** Das getragene Item ist von anderer Art (Schild statt Dolch): Zahlen sagen da nichts, das muss man selbst abwaegen. */
   otherKind(it, old, level) {
-    return it.reqLevel && it.reqLevel > level ? this.advice(it, 0, level) : `Andere Art als dein jetziges Item (${CLASS_DE[old.cls] || old.cls}). Du musst selbst abwägen, was dir wichtiger ist`;
+    const late = it.reqLevel > level ? `, erst ab Stufe ${it.reqLevel} tragbar` : '', de = CLASS_DE[old.cls] || old.cls;
+    if (it.slot === 'weapon') return `Andere Waffenart als deine (${de})${TWO.has(it.cls) && !TWO.has(old.cls) ? ', braucht beide Hände' : ''}${late}. Lohnt sich nur, wenn deine Skills damit gehen`;
+    return `Andere Art als dein jetziges Item (${de})${late}. Du musst selbst abwägen, was dir wichtiger ist`;
   }
 
   /**
@@ -760,12 +773,15 @@ class Items {
 
   /**
    * Alle vergleichbaren Werte eines Items. Was schon in Schaden, Tempo, Krit oder Verteidigung
-   * des Items steckt, zaehlt nicht doppelt. Sammelwerte (alle Widerstaende) werden aufgeteilt.
+   * des Items steckt, zaehlt nicht doppelt: Diese Zeilen kommen mit "part" dazu, damit man auch ihr Level sieht. Sammelwerte (alle Widerstaende) werden aufgeteilt.
+   * side und lv: Praefix oder Suffix und das Level, bei zwei zusammengezaehlten Werten beide.
    */
   values(it) {
     const rows = new Map(), p = it.props, armour = ARMOURS.has(it.cls), fmt = n => (Math.round(n * 100) / 100).toLocaleString('de-DE', { maximumFractionDigits: 2 });
+    const levels = this.affixLevels(it); let at = null; // Level des Werts, der gerade dran ist
     const add = (key, k, v, u = '', o = {}) => {
-      const r = rows.get(key) || { k, v: 0, u, lo: 0, hi: 0, ...o };
+      const r = rows.get(key) || { k, v: 0, u, lo: 0, hi: 0, lv: [], ...o };
+      if (at) { r.side = r.side || at.side; if (at.level) r.lv.push(at.level); }
       r.v += v; if (o.range) { r.lo += o.range[0]; r.hi += o.range[1]; }
       r.s = r.range ? `${fmt(r.lo)} bis ${fmt(r.hi)}` : fmt(r.v) + r.u; rows.set(key, r);
     };
@@ -774,34 +790,36 @@ class Items {
       for (const [k, n] of [['phys', 'davon physisch'], ['ele', 'davon Elementar'], ['chaos', 'davon Chaos']]) if (it.dps[k] >= 0.5) add('dps' + k, n, Math.round(it.dps[k]));
     }
     for (const [k, n, u] of [['crit', 'Kritische Trefferchance', '%'], ['aps', 'Angriffe pro Sekunde'], ['arm', 'Rüstung'], ['eva', 'Ausweichwert'], ['es', 'Energieschild'], ['ward', 'Runenschutz'], ['block', 'Blockchance', '%'], ['spirit', 'Wille']]) if (p[k]) add(k, n, p[k], u);
-    for (const m of it.mods) {
-      const c = m.cat, ref = m.ref || '', u = /#%/.test(ref) ? '%' : '';
-      if (it.dps && (['flatw', 'physp', 'aspd', 'critw'].includes(c) || ref === '#% increased Critical Hit Chance')) continue;
-      if (armour && ['defp', 'deff'].includes(c) || p.block && c === 'block' || p.spirit && c === 'spirit') continue;
-      if (!m.ref || !/#/.test(ref) || !/\d/.test(m.text)) { rows.set('t' + (m.ref || m.text), { k: m.text, v: 1, effect: true, text: m.text }); continue; }
+    const DE = { Physical: 'Physischer Schaden', Fire: 'Feuerschaden', Cold: 'Kälteschaden', Lightning: 'Blitzschaden', Chaos: 'Chaosschaden' }, kind = ref => ref.match(/(Physical|Fire|Cold|Lightning|Chaos)/)[1], ends = m => range(m.text.replace(/ (bis|to) /g, '-'));
+    for (const [i, m] of it.mods.entries()) {
+      const c = m.cat, ref = m.ref || '', u = /#%/.test(ref) ? '%' : ''; at = levels[i];
+      if (it.dps && (['flatw', 'physp', 'aspd', 'critw'].includes(c) || ref === '#% increased Critical Hit Chance') || armour && ['defp', 'deff'].includes(c) || p.block && c === 'block' || p.spirit && c === 'spirit') {
+        if (at) { if (c === 'flatw') add('p' + ref, DE[kind(ref)], m.value, '', { range: ends(m), part: true }); else add('p' + ref, c === 'aspd' ? CAT_DE[c] : nameOf(m.text, m.value), m.value, u, { part: true }); }
+        continue;
+      }
+      if (!m.ref || !/#/.test(ref) || !/\d/.test(m.text)) { rows.set('t' + (m.ref || m.text), { k: m.text, v: 1, effect: true, text: m.text, side: at?.side, lv: at?.level ? [at.level] : [] }); continue; }
       const res = c === 'allres' ? ['fire', 'cold', 'light'] : c === 'twores' ? [['Fire', 'fire'], ['Cold', 'cold'], ['Lightning', 'light'], ['Chaos', 'chaosres']].filter(([x]) => ref.includes(x)).map(x => x[1]) : c === 'allattr' ? ['str', 'dex', 'int'] : PLAIN.has(c) ? [c] : null;
       if (res) { for (const x of res) add(x, CAT_DE[x], m.value, u); continue; }
       if (c === 'flata') {
-        const r = range(m.text.replace(/ (bis|to) /g, '-')), t = ref.match(/(Physical|Fire|Cold|Lightning|Chaos)/)[1];
-        add(ref, { Physical: 'Physischer Schaden', Fire: 'Feuerschaden', Cold: 'Kälteschaden', Lightning: 'Blitzschaden', Chaos: 'Chaosschaden' }[t] + ' bei Angriffen', m.value, '', { range: r }); continue;
+        add(ref, DE[kind(ref)] + ' bei Angriffen', m.value, '', { range: ends(m) }); continue;
       }
-      const k = nameOf(m.text, m.value), long = k.length > 46;
-      add(ref + '|' + k, long ? m.text.replace(/\d+(?:[.,]\d+)?/, 'X') : k, m.value, u, { effect: long, text: m.text });
+      const good = goodValue(ref, m.value), k = nameOf(m.text, m.value, good === -m.value), long = k.length > 46; // in der Tabelle ist mehr immer besser
+      add(ref + '|' + k, long ? m.text.replace(/\d+(?:[.,]\d+)?/, 'X') : k, good, u, { effect: long, text: m.text });
     }
     for (const g of it.grants || []) rows.set('g' + g.replace(/^(Stufe|Level) \d+ /, ''), { k: g, v: 1, effect: true, text: `Skill: ${g}` });
     return rows;
   }
 
-  /** Stellt ein Item getragenen gegenueber. Lange Sondereffekte stehen in "lost", wenn nur das getragene sie hat. */
+  /** Stellt ein Item getragenen gegenueber. Lange Sondereffekte stehen in "lost", wenn nur das getragene sie hat, und in "gain", wenn nur das neue sie hat. */
   versus(it, worn) {
-    const cols = [it, ...worn].map(x => this.values(x)), rows = [], lost = worn.map(() => []);
+    const cols = [it, ...worn].map(x => this.values(x)), rows = [], lost = worn.map(() => []), gain = [], say = x => x.text + (x.side && x.lv?.length ? ` (${x.side === 'prefix' ? 'Präfix' : 'Suffix'}, Level ${x.lv.join(' + ')})` : '');
     for (const key of new Set(cols.flatMap(c => [...c.keys()]))) {
       const cell = cols.map(c => c.get(key)), any = cell.find(Boolean), rank = ORDER.indexOf(key);
-      if (any.effect && !(cell[0]?.s && cell.slice(1).some(Boolean))) { if (!cell[0]) cell.slice(1).forEach((x, i) => x && lost[i].push(x.text)); continue; }
+      if (any.effect && !(cell[0]?.s && cell.slice(1).some(Boolean))) { if (!cell[0]) cell.slice(1).forEach((x, i) => x && lost[i].push(say(x))); else if (!cell.slice(1).some(Boolean)) gain.push(say(cell[0])); continue; }
       const v = cell.map(x => Math.round((x?.v || 0) * 100) / 100), top = Math.max(...v);
-      rows.push({ k: any.k, s: cell.map(x => x?.s || '–'), best: v.map(x => x === top && v.some(y => y < top)), d: Math.round((v[0] - v[1]) * 100) / 100, u: any.u, rank: rank < 0 ? 99 : rank });
+      rows.push({ k: any.k, s: cell.map(x => x?.s || '–'), best: v.map(x => x === top && v.some(y => y < top)), d: Math.round((v[0] - v[1]) * 100) / 100, u: any.u, side: any.side || null, lv: cell.map(x => x?.lv?.length ? x.lv : null), rank: rank < 0 ? 99 : rank });
     }
-    return { rows: rows.sort((a, b) => a.rank - b.rank), lost };
+    return { rows: rows.sort((a, b) => a.rank - b.rank), lost, gain };
   }
 }
 

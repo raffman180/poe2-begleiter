@@ -116,10 +116,45 @@ test('Zweites Waffenset: jede Waffe laesst sich speichern und wird mit dem richt
   assert.deepEqual(c.gear().slice(0, 4).map(x => x.slot), ['weapon', 'offhand', 'weapon2', 'offhand2']); assert.equal(c.gear().find(x => x.slot === 'weapon2').label, 'Set 2: Waffe');
 });
 test('Gespeicherte Falle in Set 1 wird mit der Falle in Set 2 verglichen und umgekehrt', () => {
-  const c = make('shadow-dagger', 26); c.equip(S.realDagger, 'offhand'); c.equip(S.goodTrap, 'weapon'); c.equip(S.unusableTrap, 'weapon2');
+  const c = make('shadow-dagger', 26); c.equip(S.goodTrap, 'weapon'); c.equip(S.unusableTrap, 'weapon2'); c.char().gear.offhand = S.realDagger; // so gespeichert von Versionen vor 1.22.1
   const a = c.checkItem(S.goodTrap), b = c.checkItem(S.unusableTrap); assert.equal(a.equippedNow, true); assert.equal(a.versus.set, 2); assert.deepEqual(a.versus.cols.map(x => x.name), ['Adler-Werkzeug']); assert.equal(b.versus.set, 1); assert.equal(b.versus.cols.length, 2);
   const h = card(a); assert.match(h, /Vergleich mit dem anderen/); assert.match(h, /Waffenset 2/); assert.match(h, /<th>Dieses<\/th><th>Anderes<\/th>/); assert.ok(!/undefined|NaN|null/.test(h + card(b)));
   const r = make('shadow-dagger', 26), ring2 = S.ringAdvanced.replace(S.ringAdvanced.split('\n')[2], 'Anderer Ring'); r.equip(S.ringAdvanced, 'ring'); assert.equal(r.checkItem(S.ringAdvanced).versus, null); r.equip(ring2, 'ring2'); assert.deepEqual(r.checkItem(S.ringAdvanced).versus.cols.map(x => x.name), ['Anderer Ring']);
+});
+test('Verlangter Preis beim Haendler ist kein Wert vom Item', () => {
+  const c = make('shadow-dagger', 71), P = x => c.items.parse(x), bare = S.shopSword.replace(/\n-+\nHinweis.*$/, ''), a = P(S.shopSword), b = P(bare); assert.deepEqual(a.mods, b.mods); assert.equal(a.mods.filter(m => !m.ref).length, 0);
+  assert.deepEqual(a.asked, { n: 1, unit: 'chaos' }); assert.equal(b.asked, undefined); const ask = t => P(`${bare}\n--------\n${t}`).asked;
+  assert.deepEqual([ask('Note: ~price 1/2 divine'), ask('Hinweis: ~b/o 2,5 exalted'), ask('Hinweis: ~price 7 exa')], [{ n: 0.5, unit: 'div' }, { n: 2.5, unit: 'ex' }, { n: 7, unit: 'ex' }]);
+  for (const t of ['Hinweis: ~b/o 3 alch', 'Hinweis: nur tauschen 5', 'Hinweis: ~b/o 0 chaos', 'Hinweis: ~b/o 1/0 chaos']) { assert.equal(ask(t), null, t); assert.equal(P(`${bare}\n--------\n${t}`).mods.length, b.mods.length, t); }
+  const g = t => c.items.general(P(t), 71, c.stock), x = g(S.shopSword), y = g(bare); assert.deepEqual([x.score, x.tips, x.affix], [y.score, y.tips, y.affix]); assert.ok(!x.tips.some(t => /kenne ich nicht/.test(t))); assert.equal(Math.round(x.dps.total), 330);
+});
+test('Vergleich: was sinken soll, heisst "Verringerte", und mehr davon ist besser', () => {
+  const V = (a, b) => { const c = make('shadow-dagger', 71), I = c.items; return I.versus(I.parse(a), [I.parse(b)]); }, name = t => t.replace('Widersacher-Durst', 'Anderes'), less = name(S.shopSword).replace('35% verringerte Attributanforderungen', '20% verringerte Attributanforderungen'), more = name(S.shopSword).replace('35% verringerte', '20% erhöhte');
+  const row = v => v.rows.filter(x => /ttributanforderungen/.test(x.k)).map(x => [x.k, ...x.s, x.d]); assert.deepEqual(row(V(S.shopSword, less)), [['Verringerte Attributanforderungen', '35%', '20%', 15]]); assert.deepEqual(row(V(S.shopSword, more)), [['Verringerte Attributanforderungen', '35%', '-20%', 55]]); assert.deepEqual(row(V(S.shopSword, S.realDagger)), [['Verringerte Attributanforderungen', '35%', '–', 35]]);
+  const plus = name(S.shopSword).replace('\n--------\nHinweis', '\nMit dieser Waffe verursachte Aufspießungen sind elektrisiert\n--------\nHinweis'), c = make('shadow-dagger', 71), I = c.items; if (!I.parse(plus).mods.some(m => /elektrisiert/.test(m.text))) return; // Satz nicht in der Liste
+  const say = ['Mit dieser Waffe verursachte Aufspießungen sind elektrisiert (Suffix, Level 1)']; assert.deepEqual(V(plus, S.shopSword).gain, say); assert.deepEqual(V(S.shopSword, plus).gain, []); assert.deepEqual(V(S.shopSword, plus).lost, [say]);
+  c.setFree(); c.equip(S.shopSword, 'weapon'); assert.match(card(c.checkItem(plus)), /Nur auf dem neuen:<\/span> Mit dieser Waffe/);
+});
+test('Vergleich: Praefix, Suffix und Level stehen bei beiden Items', () => {
+  const c = make('shadow-dagger', 71), other = S.shopSword.replace('Widersacher-Durst', 'Anderes').replace(/\n-+\nHinweis.*$/, '').replace('22(20-22)% erhöhte', '9(8-10)% erhöhte').replace('"des Könnens" (Level: 2)', '"der Eile" (Level: 7)').replace(/\{ Präfix-Modifikator "Lodernder".*\n.*\n/, ''); c.setFree(); c.equip(other, 'weapon');
+  const r = c.checkItem(S.shopSword), at = k => { const x = r.versus.rows.find(y => y.k === k && y.side); return x && [x.side, ...x.s, ...x.lv.map(l => l?.join('+') || null)]; };
+  assert.deepEqual(at('Angriffsgeschwindigkeit'), ['suffix', '22%', '9%', '2', '7']); assert.deepEqual(at('Erhöhter physischer Schaden'), ['prefix', '70%', '70%', '6+6', '6+6']); assert.deepEqual(at('Feuerschaden'), ['prefix', '33 bis 47', '–', '5', null]); assert.deepEqual(at('Treffgenauigkeit').slice(0, 1), ['prefix']);
+  assert.ok(r.versus.rows.filter(x => /^(Schaden pro Sekunde|davon|Angriffe pro)/.test(x.k)).every(x => !x.side && x.lv.every(l => !l)), 'Gesamtwerte haben kein Level'); const h = card(r); assert.match(h, /class="gh"><td colspan="4">Präfix<[^]*class="gh"><td colspan="4">Suffix</); assert.match(h, /22%<small class="hi">Level 2<\/small><\/td><td class="num ">9%<small>Level 7<\/small>/); assert.doesNotMatch(h, /undefined|NaN|null/);
+  const b = make('shadow-dagger', 20); b.equip(S.boots); const v = b.checkItem(S.boots.replace(S.boots.split('\n')[2], 'Neue')).versus; assert.ok(v.rows.some(x => x.side === 'prefix') && v.rows.some(x => x.side === 'suffix'), 'auch aus einfachem Text ohne Kopfzeilen');
+});
+test('Rat fuer Items, die man erst spaeter tragen kann, sagt auch, ob sie besser sind', () => {
+  const c = make('shadow-dagger', 71), I = c.items, it = { ...I.parse(S.shopSword) }, d = (delta, later = null, special = false) => I.advice(it, 69, 71, { delta, later, special });
+  assert.deepEqual([d(10), d(4), d(-5, 9), d(0), d(-20)], ['Aufheben: ab Stufe 73 klar besser als deins', 'Aufheben: ab Stufe 73 etwas besser als deins', 'Aufheben: ab Stufe 73, erst verbessern, dann ist es besser', 'Ab Stufe 73 nur etwa gleich gut wie deins', 'Behalte dein altes, auch ab Stufe 73']); assert.match(d(10, null, true), /ohne Sondereffekte gerechnet/);
+  assert.deepEqual([69, 40, 10].map(s => I.advice(it, s, 71)), ['Aufheben: ab Stufe 73 tragbar', 'Geht als Übergang, aber erst ab Stufe 73', 'Nicht aufheben: erst ab Stufe 73 tragbar und dann schwach']); assert.equal(I.advice(it, 69, 73), 'Anziehen');
+  c.setFree(); c.equip(S.shopSword, 'weapon'); const weak = S.shopSword.replace('Widersacher-Durst', 'Schwach').replace('138-323', '90-210').replace('46(40-49)%', '5%'); assert.match(c.checkItem(weak).verdict, /^Behalte dein altes, auch ab Stufe 73/);
+});
+test('Zweihandwaffe nimmt beide Haende: die andere Waffe weicht und kommt wieder', () => {
+  const c = make('shadow-dagger', 71), g = () => { const { weapon = null, offhand = null } = c.char().gear; return [weapon, offhand]; }, [a, b, two] = [S.lateDagger, S.lateDagger2, S.shopSword]; c.equip(a, 'weapon'); c.equip(b, 'offhand'); assert.deepEqual(g(), [a, b]);
+  c.equip(two, 'weapon'); assert.deepEqual(g(), [two, null]); assert.equal(c.checkItem(S.shopSword.replace('Widersacher-Durst', 'Neu')).versus.cols.length, 1, 'verglichen wird nur noch mit dem Schwert'); assert.equal(c.unequip('weapon'), 'Tortur-Biss'); assert.deepEqual(g(), [a, b], 'beide Dolche sind wieder da');
+  c.equip(two, 'weapon'); c.undoEquip(); assert.deepEqual(g(), [a, b]); c.equip(two, 'weapon'); c.equip(b, 'offhand'); assert.deepEqual(g(), [null, b], 'Dolch in die zweite Hand: das Schwert weicht'); c.equip(a, 'weapon'); assert.deepEqual(g(), [a, b]);
+  c.equip(two, 'weapon'); c.equip(two, 'weapon2'); assert.deepEqual([...g(), c.char().gear.weapon2], [a, b, two], 'ins andere Set verschoben: Set 1 ist wie vorher');
+  const giant = Object.keys(c.tree.nodes).find(id => c.tree.nodes[id].n === "Giant's Blood"); assert.ok(giant); c.char().gear = { weapon: a, offhand: b }; c.char().taken = [+giant]; c.equip(two, 'weapon'); assert.deepEqual(g(), [two, b], 'mit "Blut des Riesen" geht beides'); c.char().taken = [];
+  const quiver = c.items.bases.find(x => x.c === 'Quiver' && x.l < 60), pf = `Gegenstandsklasse: Köcher\nSeltenheit: Selten\nTestköcher\n${quiver.d}\n--------\nGegenstandsstufe: 70\n--------\n+50 zu maximalem Leben`; c.char().gear = { offhand: pf }; c.equip(S.realBow, 'weapon'); assert.deepEqual(g(), [S.realBow, pf], 'Bogen und Koecher gehoeren zusammen'); c.equip(two, 'weapon'); assert.deepEqual(g(), [two, null]);
 });
 test('Falsch gespeichert: rueckgaengig, nicht getragen, ins andere Set verschieben', () => {
   const c = make('shadow-dagger', 26), g = () => c.char().gear, start = () => { c.char().gear = { weapon: S.realDagger, offhand: second, weapon2: S.unusableTrap }; c.char().before = {}; };
@@ -135,7 +170,7 @@ test('Ohne Build spielen: Note, Vergleich, Rat und Speichern gehen, Punkte und A
   for (const k in S) { const r = c.checkItem(S[k]), h = card(r); assert.deepEqual(r.all, before[k], `${k}: allgemeine Note bleibt gleich`); assert.ok(!/undefined|NaN|null|\[object|[Bb]uild/.test(h), `${k}: ${h.match(/.{30}(undefined|NaN|null|[Bb]uild).{20}/)?.[0]}`); if (r.kind === 'gear' && !r.unid) { assert.ok(r.verdict, k); assert.match(h, /Für dich:|Gespeichert als getragen/); assert.match(buttons(r), /data-wear/); } }
   const weak = S.realDagger.replace(S.realDagger.split('\n')[2], 'Schwach').replace('23-57', '4-9').replace('1-19', '1-2'); assert.equal(c.checkItem(weak).slotKey, 'offhand'); c.equip(weak); const third = S.realDagger.replace(S.realDagger.split('\n')[2], 'Dritter'), t = c.checkItem(third);
   assert.deepEqual([t.slotKey, t.compare.old.name, t.verdict], ['offhand', 'Schwach', 'Anziehen, klar besser']); assert.equal(c.checkItem(weak).equippedNow, true); assert.match(c.checkItem(S.uniqueTalisman).verdict, /^Andere Waffenart als deine \(Dolch\)/);
-  c.char().level = 10; assert.match(c.checkItem(S.realBow).verdict, /^Aufheben: ab Stufe 22/); c.char().level = 22;
+  c.char().level = 10; assert.match(c.checkItem(S.realBow).verdict, /^Andere Waffenart als deine \(Dolch\), braucht beide Hände, erst ab Stufe 22 tragbar\. Lohnt sich nur/, 'kein "Aufheben" fuer eine Waffe, die er nicht spielt'); c.char().level = 22;
   const o = c.overlay(); assert.deepEqual([o.ready, o.free, o.next.length], [true, true, 0]); assert.ok(Array.isArray(o.here) && Array.isArray(o.missed)); assert.equal(c.takeNext(), null); assert.deepEqual(c.route(), []); assert.ok(c.view().gear.find(x => x.slot === 'weapon').grade); assert.equal(typeof c.view().gear.find(x => x.slot === 'offhand').score, 'number');
   c.setBuild(c.char().last); assert.equal(c.char().free, false); assert.equal(c.overlay().free, undefined); assert.ok(c.overlay().next.length); assert.deepEqual([...c.char().taken].sort(), taken.sort());
   const n = make('shadow-dagger', 5); n.char().build = null; n.char().free = false; assert.equal(n.overlay().ready, false, 'noch nichts gewaehlt ist nicht dasselbe wie ohne Build');
@@ -150,6 +185,6 @@ test('Karte sagt nichts doppelt, Preisfeld nur, wo es eine Suche gibt', () => {
   const c = make('shadow-dagger', 18), low = c.checkItem(S.weakTrap), html = k => card(c.checkItem(S[k]));
   assert.doesNotMatch(html('boots'), /hoher Wurf/); assert.match(html('boots'), /Geschätzter Wert/); assert.match(html('weakTrap'), /Noch kein Preis/); assert.match(html('uniqueTalisman'), /Angebote suchen/);
   assert.ok(!'SAB'.includes(low.all.grade)); for (const k of ['unid', 'currency', 'gem']) assert.doesNotMatch(html(k), /Noch kein Preis|Angebote suchen/, k);
-  for (const k of Object.keys(S)) assert.doesNotMatch(html(k), /Spitzenwert|bringt wenig|>stark<|>mittel<|>niedrig<|\bP\d\b|\bS\d\b/, `${k}: nur Woerter aus dem Spiel`);
+  for (const k of Object.keys(S)) assert.doesNotMatch(html(k).replace(/Sicherheit <b[^>]*>\w+<\/b>/g, ''), /Spitzenwert|bringt wenig|>stark<|>mittel<|>niedrig<|\bP\d\b|\bS\d\b/, `${k}: nur Woerter aus dem Spiel`);
   for (const k of Object.keys(S)) { const a = c.checkItem(S[k]).all; for (const n of a?.named || []) assert.ok(a.rows.some(r => n.startsWith(r.label || n)), `${k}: ${n} steht in der Liste`); }
 });

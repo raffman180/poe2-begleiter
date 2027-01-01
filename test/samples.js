@@ -1,5 +1,6 @@
 'use strict';
 // Nachgebaute Item-Texte im Format des deutschen Clients (Strg+C) plus eine englische Probe.
+const klinge = (name, phys, ele, mods) => `Gegenstandsklasse: Dolche\nSeltenheit: Selten\n${name}\nEinfacher Dolch\n--------\nPhysischer Schaden: ${phys} (augmented)\n${ele}\nKritische Trefferchance: 15.00%\nAngriffe pro Sekunde: 1.70 (augmented)\n--------\nErfordert: Stufe 68, 90 Ges, 60 Int\n--------\nGegenstandsstufe: 72\n--------\n${mods.join('\n')}`;
 module.exports = {
   // Echter Text aus dem deutschen Client (Patch 1.0)
   realDagger: `Gegenstandsklasse: Dolche
@@ -211,6 +212,39 @@ Hinterhalt, Falle, Wirkungsbereich
 Stufe: 5
 --------
 Wirft eine Falle.`,
+  // Zwei Dolche, wie man sie auf Stufe 71 traegt
+  lateDagger: klinge('Tortur-Biss', '80-162', 'Kälteschaden: 8-16 (cold)', ['{ Präfix-Modifikator "Grausamer" (Level: 4) — Schaden, Physisch, Angriff }', '120(110-134)% erhöhter physischer Schaden', '{ Präfix-Modifikator "Kalter" (Level: 7) — Schaden, Elementar, Kälte, Angriff }', 'Fügt 8 bis 16 Kälteschaden hinzu', '{ Präfix-Modifikator "Genauer" (Level: 5) — Angriff }', '+128 zu Treffgenauigkeit', '{ Suffix-Modifikator "des Kampfes" (Level: 2) }', '+3 zur Stufe aller Nahkampf-Fertigkeiten', '{ Suffix-Modifikator "des Stoßes" (Level: 1) }', 'Bewirkt 66% erhöhten Betäubungsaufbau', '{ Suffix-Modifikator "des Durstes" (Level: 4) — Mana }', 'Erhaltet 18 Mana pro getötetem Gegner']),
+  lateDagger2: klinge('Rache-Schnitter', '18-40', 'Blitzschaden: 20-299 (lightning)', ['{ Präfix-Modifikator "Blitzender" (Level: 1) — Schaden, Elementar, Blitz, Angriff }', 'Fügt 20 bis 299 Blitzschaden hinzu', '{ Suffix-Modifikator "der Wut" (Level: 5) — Schaden, Kritisch }', '+16% Bonus für kritische Treffer', '{ Suffix-Modifikator "des Erfolgs" (Level: 3) — Leben }', 'Erhaltet 41 Leben pro getötetem Gegner', '{ Suffix-Modifikator "des Trinkens" (Level: 2) — Mana }', 'Raubt 7.68% des physischen Schadens als Mana']),
+  // Liegt beim eigenen Haendler: ganz unten steht der verlangte Preis
+  shopSword: `Gegenstandsklasse: Zweihandschwerter
+Seltenheit: Selten
+Widersacher-Durst
+Großschwert
+--------
+Physischer Schaden: 138-323 (augmented)
+Feuerschaden: 33-47 (fire)
+Kritische Trefferchance: 7.50%
+Angriffe pro Sekunde: 1.22 (augmented)
+--------
+Erfordert: Stufe 73, 74 Str, 26 Ges
+--------
+Gegenstandsstufe: 73
+--------
+{ Präfix-Modifikator "Gezackter" (Level: 6) — Schaden, Physisch, Angriff }
+46(40-49)% erhöhter physischer Schaden
+{ Präfix-Modifikator "des Gesellen" (Level: 6) — Schaden, Physisch, Angriff }
+24(20-24)% erhöhter physischer Schaden
++28(21-46) zu Treffgenauigkeit
+{ Präfix-Modifikator "Lodernder" (Level: 5) — Schaden, Elementar, Feuer, Angriff }
+Fügt 33(29-37) bis 47(45-56) Feuerschaden hinzu
+{ Suffix-Modifikator "des Könnens" (Level: 2) — Angriff, Geschwindigkeit }
+22(20-22)% erhöhte Angriffsgeschwindigkeit
+{ Suffix-Modifikator "des Stoßes" (Level: 3) }
+Bewirkt 47(41-50)% erhöhten Betäubungsaufbau
+{ Suffix-Modifikator "des Talentierten" (Level: 1) }
+35% verringerte Attributanforderungen
+--------
+Hinweis: ~b/o 1 chaos`,
   corrupted: `Gegenstandsklasse: Amulette
 Seltenheit: Selten
 Pesttalisman

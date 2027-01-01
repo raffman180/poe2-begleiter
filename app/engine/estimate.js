@@ -156,14 +156,19 @@ class Estimator {
   }
 
   /**
-   * null, wenn es fuer das Item keine Daten gibt, sonst { div, lo, hi, better, wide, makes, lost, date, league, rates }.
+   * null, wenn es fuer das Item keine Daten gibt, sonst { div, lo, hi, better, asked, wide, makes, lost, date, league, rates }.
    * R: Kurse von heute { ex, chaos }, ohne Angabe die vom Sammeltag. div ist der geschaetzte Wert, lo der Preis zum schnellen Verkaufen, hi der mit Geduld. better: so viel kosteten die drei
-   * billigsten Angebote, die mindestens so gut sind. makes: die Zeilen vom Item, die den Preis machen.
+   * billigsten Angebote, die mindestens so gut sind. asked: der Preis, fuer den das Item schon eingestellt ist, und wie viele mindestens so gute billiger waren. makes: die Zeilen vom Item, die den Preis machen.
    */
   guess(it, R = this.rates()) {
     const key = this.slot(it); if (!key) return null;
     const S = this.block(key), { x, lost, from } = this.features(it, key), { out, found } = this.prices(S, x, R), [lo, div, hi] = out.map(Math.exp), { date, league } = this.info;
-    return { div, lo, hi, better: found.slice(0, 3).map(Math.exp), wide: S.test.near < 0.3 || hi / lo >= WIDE, makes: this.makes(it, S, x, from), lost, date, league, rates: R };
+    return { div, lo, hi, better: found.slice(0, 3).map(Math.exp), asked: this.asked(it, S, x, R), wide: S.test.near < 0.3 || hi / lo >= WIDE, makes: this.makes(it, S, x, from), lost, date, league, rates: R };
+  }
+
+  asked({ asked: a }, S, x, R) {
+    if (!a) return null;
+    const div = a.unit === 'div' ? a.n : a.n / R[a.unit], t = this.today(R); return { ...a, div, below: this.cheap(S, x, Infinity).filter(p => Math.exp(t.offer(p)) < div * 0.99).length };
   }
 
   /** Welche Werte machen den Preis? [{ line, by }], der staerkste zuerst. Bei Schaden und Verteidigung zaehlt, was ueber die Basis hinausgeht. Attribute auf Waffen bleiben weg, dafuer gibt es zu wenig Angebote. */

@@ -35,12 +35,13 @@ function versusHtml(v, sets) {
   const names = v.cols.map(c => `<div class="nm">${two ? `<span class="q1">${short(c)}:</span> ` : ''}<span class="r-${esc(c.rarity)}">${esc(c.name)}</span></div>`).join('');
   // Was gleich ist, steht in einer Zeile darunter. In der Tabelle bleibt, worauf es ankommt.
   const same = two ? [] : v.rows.filter(x => !x.d), rows = v.rows.filter(x => !same.includes(x)), grades = two || v.grade !== v.cols[0].grade;
+  const lev = l => (l ? `<small${Math.max(...l) <= 2 ? ' class="hi"' : ''}>Level ${l.join(' + ')}</small>` : ''); // steckt ein Wert in zweien, stehen beide Level da
   const diff = x => (two ? '' : `<td class="num ${x.d > 0 ? 'up' : 'dn'}">${x.d > 0 ? '+' : '−'}${deNum(Math.abs(x.d), 2)}${x.u || ''}</td>`);
   return `<div class="sec vs"><div class="wl"><b>Vergleich mit ${v.self ? 'dem anderen' : 'dem'}, was du trägst</b>${!sets && v.set ? `<span class="q1">Waffenset ${v.set}</span>` : ''}</div>${sets ? `<div class="tabs">${sets.map((x, n) => `<button class="btn q ${x.set === v.set ? 'on' : ''}" data-vs="${n}">Waffenset ${x.set}</button>`).join('')}</div>` : ''}${names}${grades || rows.length ? `<table><tr><th></th><th>${v.self ? 'Dieses' : 'Neu'}</th>${v.cols.map(c => `<th>${two ? short(c) : v.self ? 'Anderes' : 'Deins'}</th>`).join('')}${two ? '' : '<th></th>'}</tr>
     ${grades ? `<tr><td>Note</td><td>${g(v.grade)}</td>${v.cols.map(c => `<td>${g(c.grade)}</td>`).join('')}${two ? '' : '<td></td>'}</tr>` : ''}
-    ${rows.map(x => `<tr><td>${esc(x.k)}</td>${x.s.map((y, n) => `<td class="num ${two && x.best[n] ? 'up' : y === '–' ? 'q1' : ''}">${esc(y)}</td>`).join('')}${diff(x)}</tr>`).join('')}</table>` : ''}
+    ${[[null, ''], ['prefix', 'Präfix'], ['suffix', 'Suffix']].map(([side, name]) => { const list = rows.filter(x => (x.side || null) === side); return list.length ? `${name ? `<tr class="gh"><td colspan="${v.cols.length + (two ? 2 : 3)}">${name}</td></tr>` : ''}${list.map(x => `<tr><td>${esc(x.k)}</td>${x.s.map((y, n) => `<td class="num ${two && x.best[n] ? 'up' : y === '–' ? 'q1' : ''}">${esc(y)}${lev(x.lv?.[n])}</td>`).join('')}${diff(x)}</tr>`).join('')}` : ''; }).join('')}</table>` : ''}
     ${same.length ? `<div class="q1 lost">Gleich: ${[...(grades ? [] : ['Note']), ...same.map(x => x.k)].map(esc).join(', ')}.</div>` : ''}
-    ${v.cols.map((c, n) => (v.lost[n].length ? `<div class="lost"><span class="dn">Nur auf ${two ? short(c) : 'deinem'}:</span> ${v.lost[n].map(esc).join('. ')}</div>` : '')).join('')}${v.goal ? `<div class="q1 lost">Gut für Stufe ${v.level} sind ${deNum(v.goal)} Schaden pro Sekunde.</div>` : ''}</div>`;
+    ${v.gain?.length ? `<div class="lost"><span class="up">Nur auf ${v.self ? 'diesem' : 'dem neuen'}:</span> ${v.gain.map(esc).join('. ')}</div>` : ''}${v.cols.map((c, n) => (v.lost[n].length ? `<div class="lost"><span class="dn">Nur auf ${two ? short(c) : 'deinem'}:</span> ${v.lost[n].map(esc).join('. ')}</div>` : '')).join('')}${v.goal ? `<div class="q1 lost">Gut für Stufe ${v.level} sind ${deNum(v.goal)} Schaden pro Sekunde.</div>` : ''}</div>`;
 }
 
 /** Was sich gegenueber dem getragenen Item aendert, in einer Zeile, dazu fehlende oder verlorene Widerstaende. */
@@ -123,14 +124,17 @@ function sellSec(s, R) {
   return worthHtml({ name: 'Stell es ein für', div: at(list), R, exact: true, low: at(quick), high: at(wait), right, side: COIN.chaos.includes(list.unit) ? undefined : `${esc(list.n)} ${esc(list.unit.split(' ')[0])}`, notes });
 }
 const trust = t => `Sicherheit <b class="${{ hoch: 'q3', mittel: '', gering: 'dn' }[t]}">${t}</b>`;
-/** Eigene Schaetzung (engine/estimate.js): drei Preise und was die billigsten gleich guten Angebote gekostet haben. */
+/** Eigene Schaetzung (engine/estimate.js): drei Preise und was die billigsten gleich guten Angebote gekostet haben. grade: Note vom Item. Eine gute Note und ein kleiner Preis sind kein Widerspruch, das steht dann dabei. */
 const DAY = d => new Date(d + 'T12:00').toLocaleDateString('de-DE', { day: 'numeric', month: 'long' });
-function estText(e) {
-  const R = e.rates, low = small(e.div, R), b = e.better, day = DAY(e.date), old = (Date.now() - new Date(e.date)) / 864e5 > 21, notes = [];
-  if (!low || b.length < 3) notes.push(b.length > 2 ? `Gleich gute oder bessere gab es am ${day} ${b[0] > e.div * 1.25 ? 'erst' : 'schon'} für ${inWords(b[0], R, true)}.` : b.length ? `Nur ${b.length === 1 ? 'ein Angebot' : '2 Angebote'} vom ${day} ${b.length === 1 ? 'war' : 'waren'} so gut.` : `Am ${day} war kein Angebot so gut.`);
+function estText(e, grade) {
+  const R = e.rates, low = small(e.div, R), b = e.better, day = DAY(e.date), old = (Date.now() - new Date(e.date)) / 864e5 > 21, notes = [], late = b[0] > Math.max(e.div * 1.25, 1.05 / R.ex); // unter einer Erhabenen gibt es keine Preise
+  notes.push(b.length > 2 ? low && /^[SA]$/.test(grade) && !late ? `Stark zum Tragen, aber am ${day} gab es gleich gute oder bessere schon für ${inWords(b[0], R, true)}.` : `Gleich gute oder bessere gab es am ${day} ${late ? 'erst' : 'schon'} für ${inWords(b[0], R, true)}.` : b.length ? `Nur ${b.length === 1 ? 'ein Angebot' : '2 Angebote'} vom ${day} ${b.length === 1 ? 'war' : 'waren'} so gut.` : `Am ${day} war kein Angebot so gut.`);
+  if (e.asked) { // liegt schon beim Haendler
+    const a = e.asked, n = a.below; notes.push(`Eingestellt für ${coins(a.n, a.unit, true)}: ${a.div > e.hi * 1.05 ? (n ? `${deNum(n)} mindestens so ${n === 1 ? 'gutes war' : 'gute waren'} billiger` : 'mehr als geschätzt') : a.div < e.lo * 0.95 ? 'weniger als geschätzt' : 'passt zur Schätzung'}.`);
+  }
   if (old) notes.push(`Die Angebote sind vom ${day} und schon alt.`); if (e.other) notes.push(`Die Preise sind aus der Liga ${esc(e.league)}. In deiner Liga können sie anders sein.`);
   if (e.lost.length) notes.push(`Nicht eingerechnet: ${e.lost.slice(0, 2).map(esc).join('; ')}${e.lost.length > 2 ? ' und mehr' : ''}.`);
-  return worthHtml({ name: 'Geschätzter Wert', div: e.div, R, low: e.lo, high: e.hi, right: low ? '' : trust(e.wide || old || e.other ? 'gering' : 'mittel'), notes });
+  return worthHtml({ name: 'Geschätzter Wert', div: e.div, R, low: e.lo, high: e.hi, right: trust(e.wide || old || e.other ? 'gering' : 'mittel'), notes });
 }
 /** Womit gesucht wird. Waehlbar, wie eng. */
 const MODES = [['near', 'Ähnlich', 'Die drei wichtigsten Werte, bis 10 % niedriger'], ['exact', 'Genau', 'Mehr Werte, mindestens so hoch wie auf deinem Item'], ['wide', 'Breit', 'Die zwei wichtigsten Werte, bis 25 % niedriger. Findet am meisten']];
@@ -147,7 +151,7 @@ function modList(r, tune) {
   };
   const lv = x => { if (!x?.level) return '<em class="lv"></em>'; const of = x.of >= x.level ? x.of : null; return `<em class="lv${x.level <= 2 ? ' hi' : ''}" title="Level ${x.level}${of ? ` von ${of}` : ''}, Level 1 ist das beste">${of ? `<i style="--p:${Math.round((100 * (of - x.level + 1)) / of)}%"></i>` : ''}Level ${x.level}</em>`; };
   const only = rows.every((x, i) => !r.levels?.[i]?.side && !SIDES.some(s => s[0] === x.type && s[0] !== 'explicit')); // z.B. einzigartige Items: keine Gruppen, keine Level
-  let h = sums.map(p => row(esc(p.label), p.key === 'dps' ? '~dps' : '~def', `<em class="sum">${esc(p.value)}</em>`, tune && p)).join('');
+  let h = sums.map(p => row(`${esc(p.label)}${p.then ? ` <small>(${esc(p.then)})</small>` : ''}`, p.key === 'dps' ? '~dps' : '~def', `<em class="sum">${esc(p.value)}</em>`, tune && p)).join('');
   for (const [side, name] of SIDES) {
     const list = rows.map((x, i) => ({ x, i, a: r.levels?.[i] })).filter(({ x, a }) => (a?.side || (SIDES.some(s => s[0] === x.type) ? x.type : 'explicit')) === side); if (!list.length) continue;
     h += `${only ? '' : `<div class="grp">${name}</div>`}${list.map(({ x, i, a }) => row(nums(x.text), i, lv(a), picks.find(p => !p.sum && p.from.includes(i)))).join('')}`;
@@ -157,7 +161,7 @@ function modList(r, tune) {
 /** Der Preis ganz oben auf der Karte: aus echten Angeboten, geschaetzt oder von poe.ninja (Waehrung, einzigartige). Gibt es keinen, steht da, wie man ihn bekommt. */
 function worthSec(r) {
   const none = r.est?.none, box = (c, x, a = '') => `<div class="sec worth ${c}"${a}>${x}</div>`;
-  const h = (r.sell ? box('sell', sellSec(r.sell, r.rates)) : r.est?.div ? box('est', estText(r.est)) : '') + (r.price ? box('pr', priceText(r.price), ' data-price') : ''); if (h || !r.market) return h;
+  const h = (r.sell ? box('sell', sellSec(r.sell, r.rates)) : r.est?.div ? box('est', estText(r.est, r.all?.grade)) : '') + (r.price ? box('pr', priceText(r.price), ' data-price') : ''); if (h || !r.market) return h;
   const why = none === 'rare' ? 'Geschätzt wird nur bei seltenen Items.' : none ? 'Für diese Art Item gibt es zu wenig Preisdaten für eine Schätzung.' : '';
   return box('open', `<div class="wl"><span>Noch kein Preis</span></div><div class="wt">${why} Such unten ähnliche Angebote. Dort <span class="nb"><kbd>Strg</kbd> <kbd>A</kbd></span> und <span class="nb"><kbd>Strg</kbd> <kbd>C</kbd></span> drücken, dann steht der Preis hier.</div>`);
 }
@@ -221,7 +225,7 @@ function itemCard(r, o = {}) {
     h += `<div class="sec" data-o="3"><div class="dps"><span>Schaden pro Sekunde<br><b class="num">${deNum(a.dps.total)}</b></span><span style="text-align:right">Gut für Stufe ${a.level}<br><b class="num">${deNum(a.dps.ref)}</b></span></div><div class="bar"><i style="width:${Math.min(100, a.dps.total / a.dps.ref * 100)}%"></i></div></div>`;
   }
   if (r.needs?.includes(',') && !r.nouse) show.push({ k: 'Erfordert', v: r.needs }); if (r.ilvl) show.push({ k: 'Gegenstandsstufe', v: r.ilvl });
-  if (show.length || r.grants?.length) h += `<div class="sec"><table>${show.map(x => `<tr><td class="q1">${esc(x.k)}</td><td class="num">${esc(x.v)}</td></tr>`).join('')}</table>${(r.grants || []).map(g => `<div class="gr"><span class="q1">Gewährt Fertigkeit:</span> ${esc(g)}</div>`).join('')}</div>`;
+  if (show.length || r.grants?.length) h += `<div class="sec"${vs ? ' data-o="1"' : ''}><table>${show.map(x => `<tr><td class="q1">${esc(x.k)}</td><td class="num">${esc(x.v)}</td></tr>`).join('')}</table>${(r.grants || []).map(g => `<div class="gr"><span class="q1">Gewährt Fertigkeit:</span> ${esc(g)}</div>`).join('')}</div>`;
   const good = (a.good || []).filter(x => !a.named?.includes(x)), bad = a.bad || []; // gute Einzelwerte stehen schon in der Liste
   if (good.length || bad.length) h += `<div class="sec" data-o="2">${good.length ? `<ul class="gd">${li(good)}</ul>` : ''}${bad.length ? `<ul class="bd">${li(bad)}</ul>` : ''}</div>`;
   const keep = r.equippedNow || r.compare?.delta >= 3 || r.also?.delta >= 3; // dann nicht zum Zerlegen raten

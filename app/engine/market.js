@@ -65,7 +65,8 @@ class Market {
    * Gerechnet wird mindestens auf der Gegenstandsstufe: Den Preis machen die Kaeufer, nicht der eigene Charakter. */
   wants(it, level, builds, f) {
     const I = this.items, l = Math.min(82, Math.max(level || 1, it.reqLevel || 1, it.ilvl || 1)), rows = I.rows(it, I.best(it, l, builds), I.rolls(it.base, l + 3));
-    const out = new Map(), weapon = !!it.dps?.total, armour = I.isArmour(it.cls), better = I.upgraded(it, false) || it;
+    const out = new Map(), weapon = !!it.dps?.total, armour = I.isArmour(it.cls), up = I.upgraded(it, false), better = up || it; // die Handelsseite rechnet mit 20 % Qualitaet und ohne Runen
+    const how = [it.mods.some(m => m.type === 'rune') && 'ohne Runen', !(it.props.quality >= 20) && !it.flags.corrupted && !it.flags.mirrored && 'mit 20 % Qualität'].filter(Boolean).join(' und '), now = (a, b) => (up && Math.round(a) !== Math.round(b) ? { now: a, how } : {});
     let line = null; const dps = [], defs = [];
     const add = (key, o, v, pts, low) => { const e = out.get(key) || { key, from: [], ...o, v: 0, pts: 0, low: true }; if (line !== null && !e.from.includes(line)) e.from.push(line); e.v += v; e.pts += pts; e.low = e.low && low; out.set(key, e); };
     const total = (k, v, pts, low) => add(k, { id: 'pseudo.' + TOTAL[k][0], label: TOTAL[k][1], u: TOTAL[k][2] || '', exact: k === 'ms' }, v, pts, low);
@@ -94,8 +95,8 @@ class Market {
     // Die Seite rechnet Staerke und Intelligenz schon in Leben und Mana um
     if (out.has('life')) out.get('life').v += 2 * str;
     if (out.has('mana')) out.get('mana').v += 2 * int;
-    if (weapon) add('dps', { eq: 'dps', label: 'Schaden pro Sekunde', u: '', from: dps }, better.dps.total, Infinity, false);
-    if (def) for (const [k, eq, label] of DEF) if (better.props[k] >= 10) add(k, { eq, label, u: '', def: true, from: defs }, better.props[k], def, def < 0.9);
+    if (weapon) add('dps', { eq: 'dps', label: 'Schaden pro Sekunde', u: '', from: dps, ...now(it.dps.total, better.dps.total) }, better.dps.total, Infinity, false);
+    if (def) for (const [k, eq, label] of DEF) if (better.props[k] >= 10) add(k, { eq, label, u: '', def: true, from: defs, ...now(it.props[k] || 0, better.props[k]) }, better.props[k], def, def < 0.9);
     return [...out.values()].map(e => ({ ...e, min: e.flag ? null : least(e.v, e.exact, f) })).sort((a, b) => a.low - b.low || CHEAP.has(a.key) - CHEAP.has(b.key) || b.pts - a.pts);
   }
 
@@ -123,7 +124,7 @@ class Market {
       }
     }
     if (flip.length) { const now = new Set(on); for (const w of all) if (flip.includes(w.key)) if (!now.delete(w)) now.add(w); on = all.filter(w => now.has(w)); off = all.filter(w => !now.has(w)); }
-    const picks = all.map(w => ({ key: w.key, label: w.plain ? null : w.label, value: Math.round(w.v).toLocaleString('de-DE') + (w.u === '%' ? ' %' : ''), on: on.includes(w), from: w.from, sum: !!w.eq }));
+    const picks = all.map(w => ({ key: w.key, label: w.plain ? null : w.label, value: Math.round(w.now ?? w.v).toLocaleString('de-DE') + (w.u === '%' ? ' %' : ''), ...(w.how ? { then: `${w.how} ${Math.round(w.v).toLocaleString('de-DE')}` } : {}), on: on.includes(w), from: w.from, sum: !!w.eq }));
     off = off.filter(w => w.id).slice(0, Math.max(0, MAX_ALL - on.length)); // Schaden und Verteidigung kennt die Seite nur an oder weg
     if (!it.flags.corrupted) query.filters.misc_filters = { filters: { corrupted: { option: 'false' } } };
     const eq = on.filter(w => w.eq); if (eq.length) query.filters.equipment_filters = { filters: Object.fromEntries(eq.map(w => [w.eq, { min: w.min }])) };

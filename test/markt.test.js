@@ -53,7 +53,8 @@ test('Haken und Suchart: der Spieler bestimmt, wonach gesucht wird', () => {
   const off = get({ flip: ['life'] }); assert.equal(by(off.body, life).disabled, true); assert.equal(live(off.body).length, 1); const more = get({ flip: ['str'] }); assert.equal(live(more.body).length, 3); assert.ok(more.on.some(x => /^Stärke ab/.test(x)));
   assert.equal(by(get({ mode: 'exact' }).body, life).value.min, 110); assert.equal(by(near.body, life).value.min, 99); assert.equal(by(get({ mode: 'wide' }).body, life).value.min, 82); assert.equal(by(get({ mode: 'exact' }).body, res).value.min, 40);
   const none = get({ flip: ['life', 'res'] }); assert.equal(none.none, true); assert.equal(core.priceUrl(T, { flip: ['life', 'res'] }), null, 'ohne Haken keine Suche'); assert.equal(get({ mode: '__proto__', flip: ['gibtsnicht'] }).url, near.url);
-  const d = core.search(I.parse(S.realDagger), 59), sum = d.picks.find(p => p.key === 'dps'); assert.ok(sum.on && sum.sum && sum.from.length === 3 && sum.value === '95', JSON.stringify(sum));
+  const d = core.search(I.parse(S.realDagger), 59), sum = d.picks.find(p => p.key === 'dps'); assert.ok(sum.on && sum.sum && sum.from.length === 3 && sum.value === '95' && !sum.then, JSON.stringify(sum));
+  const s = core.search(I.parse(S.shopSword), 73).picks.find(p => p.key === 'dps'); assert.deepEqual([s.value, s.then], ['330', 'mit 20 % Qualität 386'], 'gezeigt wird der Schaden von jetzt, gesucht mit 20 % Qualitaet wie auf der Handelsseite'); assert.match(core.search(I.parse(S.shopSword), 73).what + core.search(I.parse(S.shopSword), 73).on.join(), /Schaden pro Sekunde ab 34\d/);
 });
 test('Praefix, Suffix und Level: dieselben Zahlen wie im Item-Text des Spiels', () => {
   const plain = S.realDagger.replace(/^\{ .* \}\n/gm, '').replace(/(\d)\([\d.,]+[-–][\d.,]+\)/g, '$1'), a = I.parse(S.realDagger), b = I.affixLevels(I.parse(plain)); assert.doesNotMatch(plain, /Level/);
