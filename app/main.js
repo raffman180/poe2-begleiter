@@ -1,8 +1,10 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, globalShortcut, clipboard, screen, shell, Tray, Menu, nativeImage, dialog, net, powerMonitor } = require('electron');
+const { desktopCapturer, app, BrowserWindow, ipcMain, globalShortcut, clipboard, screen, shell, Tray, Menu, nativeImage, dialog, net, powerMonitor } = require('electron');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { Worker } = require('worker_threads');
+const { near, sameShare } = require('./engine/stash');
 const { Core } = require('./core');
 const native = require('./native');
 const { grab, copied, cardSpot, oncePerPress } = require('./copy');
@@ -29,6 +31,7 @@ if (!TEST && !app.requestSingleInstanceLock()) app.exit(0);
 let core, main, over, card, trade = null, tradeAt = null, tradeOn = false, tradeNr = 0, tradeT = null, feed, tray, watcher = null, timer = null, saveT = null, saving = false, cardT = null, keysFailed = [];
 const oops = (where, text) => e => { errors.note(where, e); toast(`${text}: ${e.message}`); };
 const PICS = ['chaos', 'ex', 'div'].every(k => fs.existsSync(path.join(__dirname, 'data', k + '.webp'))); // Bilder der Waehrungen, ohne sie stehen nur die Namen da
+const LOOT = ['truhe', 'truhe-bilder'].map(k => path.join(__dirname, 'data', k + '.json.gz')), LOOTS = LOOT.every(f => fs.existsSync(f)); // Vorlagen fuer Truhe und Inventar. Sie fehlen auf GitHub, dann gibt es diese Funktion nicht
 const PLANNER = () => path.join(app.getPath('documents'), 'My Games', 'Path of Exile 2', 'BuildPlanner');
 
 // ------------------------------------------------------------------ Speichern
@@ -112,6 +115,7 @@ function watchMouse() {
     const on = (zones.get(w) || []).some(([x, y, b, h]) => inside(p, { x: s.x + x, y: s.y + y, width: b, height: h }));
     if (on !== s.hot) { s.hot = on; w.setIgnoreMouseEvents(!on); if (!on) w.webContents.sendInputEvent({ type: 'mouseLeave', x: 0, y: 0 }); }
     if (on && w === card) cardTimer();
+    if (w === hoard) watchHoard(on);
   }
 }
 function createOverlay() {
@@ -126,7 +130,7 @@ function createOverlay() {
 /** Das Programm braucht fast keine Rechenzeit. Damit es auch bei voll ausgelastetem PC sofort drankommt, duerfen seine
  *  kurzen Arbeiten vor. Gilt nur fuer die eigenen Fenster, nie fuer die Handelsseite. */
 function goFirst() {
-  const own = [process.pid, ...[main, over, card].filter(w => w && !w.isDestroyed()).map(w => w.webContents.getOSProcessId()), ...app.getAppMetrics().filter(p => p.type === 'GPU').map(p => p.pid)];
+  const own = [process.pid, ...[main, over, card, hoard].filter(w => w && !w.isDestroyed()).map(w => w.webContents.getOSProcessId()), ...app.getAppMetrics().filter(p => p.type === 'GPU').map(p => p.pid)];
   for (const p of own) try { if (p) os.setPriority(p, os.constants.priority.PRIORITY_HIGH); } catch { /* dann eben normal */ }
 }
 /** Einmal alles durchrechnen und zeichnen, solange niemand wartet. Sonst waere der allererste Tastendruck langsamer. */
@@ -137,7 +141,7 @@ function warmUp() {
   setTimeout(() => { if (!isOn(card) && !cardAt) { cardNr++; card.webContents.send('item', null); } }, 300);
 }
 /** Bildschirm geaendert: Windows holt Fenster von aussen gern zurueck ins Bild. */
-function settle() { for (const w of [over, card]) if (!isOn(w)) park(w); if (isOn(over)) place(); }
+function settle() { for (const w of [over, card, hoard]) if (w && !isOn(w)) park(w); if (isOn(over)) place(); hideHoard(); }
 const inside = (p, b) => p.x >= b.x && p.x < b.x + b.width && p.y >= b.y && p.y < b.y + b.height;
 /** Die offizielle Handelsseite in einem eigenen Fenster ueber dem Spiel, dort sind die Angebote live. Ein ganz normales
  *  Browserfenster: Das Programm liest und klickt darin nichts. Kopierst du selbst mit Strg+C, liest es einmal die Zwischenablage. Welche Adresse offen ist, steht oben im Titel.
@@ -221,14 +225,15 @@ let tick = 0, away = 0;
 function refreshVisibility() {
   if (!over) return;
   const s = core.state.settings, game = native.gameFront();
-  const want = s.overlayOn && s.welcomed && (!s.onlyInGame || game || !native.available);
+  const want = s.overlayOn && s.welcomed && (!s.onlyInGame || game || !native.available) && !shooting && !isOn(hoard); // steht sonst auf der Truhe
   if (want !== isOn(over)) { if (want) place(); else park(over); }
   switchKeys(game);
   // Klickst du in die Handelsseite, bleibt die Karte daneben stehen. Der Wechsel dorthin dauert einen Moment.
   away = game || inTrade() ? 0 : away + 1;
   if (!want && s.onlyInGame && isOn(card) && away > (sellOn ? 5 : 0) && !TEST) hideCard();
+  if (isOn(hoard) && !game && !TEST && !shooting) hideHoard();
   if (tradeOn) { const up = !native.available || game || trade.isFocused(); if (up !== trade.isAlwaysOnTop()) trade.setAlwaysOnTop(up, 'screen-saver'); } // nicht ueber fremden Programmen kleben
-  if (++tick % 20 === 0) for (const w of [over, card]) if (!isOn(w) && w.getPosition()[0] > PARK / 2) park(w);
+  if (++tick % 20 === 0) for (const w of [over, card, hoard]) if (w && !isOn(w) && w.getPosition()[0] > PARK / 2) park(w);
 }
 const inTrade = () => tradeOn && !!trade && trade.isFocused(); // der Spieler ist gerade in der Handelsseite
 function toast(text) { if (over && isOn(over)) over.webContents.send('toast', text); if (main && main.isVisible()) main.webContents.send('toast', text); }
@@ -260,10 +265,10 @@ function clickFirst(key) {
 }
 /** quiet: Es war schon eine Karte offen. Ohne Item unter der Maus wollte der Druck sie nur schliessen. */
 async function checkItem(quiet) {
-  const key = core.state.settings.keys.check, game = native.gameInFront(); if (clickFirst(key)) return;
+  const key = core.state.settings.keys.check, game = native.gameInFront(), at = cursor(); if (clickFirst(key)) return;
   const g = await readItem(key); if (!g || quiet && g.state === 'keinekopie') return;
   const r = g.why ? { ok: false, why: g.why } : await takeOffers(g.text) || look(g.text); // auch eine im Browser kopierte Handelsseite
-  showCard(r, game); main?.webContents.send('item', r);
+  showCard(r, game); main?.webContents.send('item', r); addPrice(r, at);
 }
 /** Eigene Taste: Item lesen und gleich die Live-Angebote dazu zeigen. Ohne Item unter der Maus schliesst sie das Fenster. */
 async function liveItem() {
@@ -372,9 +377,103 @@ function checkKey() {
 /** Etwas ging schief: aufschreiben und auf der Karte sagen, statt einfach nichts zu tun. */
 function failed(e) { errors.note('Item prüfen', e); showCard({ ok: false, why: 'Da ist im Programm etwas schiefgegangen. Versuch es noch einmal. Der Fehler steht im Fehler-Protokoll (Einstellungen, ganz unten).' }, true); }
 
+// ------------------------------------------------------------------ Was sind Truhe und Inventar wert?
+/*
+ * Ein Druck = ein Bild vom Spielfenster. Es wird auf diesem PC gelesen und sofort verworfen. Ans Spiel geht dabei nichts, keine Taste und kein Klick.
+ * Die Preise auf den Plaetzen verschwinden beim naechsten Klick, denn danach koennte dort etwas anderes liegen.
+ */
+/** Der zweite Weg zum Bild, falls Windows auf dem ersten nur Schwarz liefert (kommt je nach Grafikkarte vor). Auch hier: ein Druck, ein Bild. */
+let other = async rect => {
+  const d = screen.getDisplayMatching(screen.screenToDipRect(null, rect)), o = screen.dipToScreenPoint({ x: d.bounds.x, y: d.bounds.y }), width = Math.round(d.size.width * d.scaleFactor), height = Math.round(d.size.height * d.scaleFactor);
+  const s = (await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width, height } })).find(x => x.display_id === String(d.id)), i = s?.thumbnail.crop({ x: rect.x - o.x, y: rect.y - o.y, width: rect.width, height: rect.height }); if (!i || i.isEmpty()) return null;
+  const z = i.getSize(); return { rect, picture: { data: i.toBitmap(), width: z.width, height: z.height } };
+};
+let hoard = null, reader = null, hoardNr = 0, hoardNow = null, shooting = false, hoardT = null, shot = () => ({ rect: native.gameRect() });
+const asks = new Map(), sums = new Map(); let askNr = 0; // offene Fragen an den Lesefaden; gelesene Faecher je Liga, bis zum Beenden
+const HOARD = { Orbs: 'Währung', Essence: 'Essenzen', Delirium: 'Delirium', Breach: 'Riss', Ritual: 'Ritual', Abyss: 'Abgrund', Expedition: 'Expedition', Tablets: 'Fragmente', 'Socketable Runen': 'Runen', 'Socketable Runen 2': 'Runen, zweite Seite', 'Socketable Soul Cores': 'Seelenkerne', 'Socketable Idole': 'Götzen', 'Socketable 5': 'Weitere Sockel-Items', grid: 'Normales Fach', bag: 'Inventar', quad: 'Großes Fach' };
+function makeHoard() {
+  if (hoard || !LOOTS) return;
+  hoard = new BrowserWindow({ x: PARK, y: PARK, width: 800, height: 600, frame: false, transparent: true, resizable: false, maximizable: false, minimizable: false, skipTaskbar: true, focusable: false, show: false, hasShadow: false, fullscreenable: false, webPreferences: web, title: 'PoE2 Begleiter Truhe' });
+  hoard.setAlwaysOnTop(true, 'screen-saver'); hoard.setIgnoreMouseEvents(true); native.noFade(hoard); guard(hoard); watch(hoard, 'Truhe');
+  hoard.loadFile(path.join(__dirname, 'ui', 'stash.html')); hoard.webContents.on('did-finish-load', () => { if (hoardNow) drawHoard(); }); hoard.showInactive(); park(hoard);
+  askReader({ warm: true });
+}
+function askReader(m) {
+  if (!reader) {
+    const w = reader = new Worker(path.join(__dirname, 'stashwork.js'), { workerData: { files: LOOT } }), gone = e => { if (reader === w) reader = null; if (e) errors.note('Truhe lesen', e); for (const f of asks.values()) f({ why: 'Fehler' }); asks.clear(); };
+    w.on('message', r => { asks.get(r.nr)?.(r); asks.delete(r.nr); }); w.on('error', gone); w.on('exit', () => gone()); w.unref();
+  }
+  const nr = ++askNr; reader.postMessage({ ...m, nr }); if (m.warm || m.forget) return null;
+  return new Promise(ok => { asks.set(nr, ok); setTimeout(() => { if (asks.delete(nr)) ok({ why: 'Fehler', error: 'Das Lesen hat zu lange gedauert' }); }, 8000); });
+}
+async function stashKey() {
+  if (inTrade()) { trade.webContents.reload(); return; } // dort heisst diese Taste wie im Browser "neu laden"
+  if (shooting || !LOOTS) return;
+  const ask = shot(), k = core.state.settings.keys.stash; if (!ask.rect) { toast(`Öffne im Spiel deine Truhe oder dein Inventar und drücke dann ${k}.`); return; }
+  shooting = true;
+  try {
+    makeHoard(); const was = isOn(hoard) && hoardNow?.tags ? hoardNow.sig : null, wait = [over, card, hoard].some(isOn);
+    hideHoard(); hideCard(); if (isOn(over)) park(over);
+    if (wait) await new Promise(r => setTimeout(r, 70)); // die eigenen Fenster muessen erst vom Bildschirm sein
+    let r = await askReader(ask); if (r.why === 'schwarz' || r.why === 'kein Bild') { const b = await other(ask.rect).catch(() => null); if (b) r = await askReader(b); }
+    if (r.error) errors.note('Truhe lesen', r.error); note({ state: r.why || r.places.map(p => `${p.kind} ${p.items.length}+${p.gear.length}`).join(' + ') || 'nichts erkannt', ms: r.ms ?? 0, tries: 1, text: '' }, 'Truhen-Taste');
+    const sig = r.places && JSON.stringify(r.places.map(p => [p.kind, p.items.map(i => [i.name, i.count, Math.round(i.box[0] * 200), Math.round(i.box[1] * 200)]), p.gear.map(g => [g.name, g.cell, g.w, g.h])])); if (was && sig === was) return; // noch einmal gedrueckt, nichts hat sich geaendert: zumachen
+    const msg = r.why === 'schwarz' || r.why === 'kein Bild' ? 'Windows gibt kein Bild vom Spiel her. Stell im Spiel unter „Grafik“ das randlose Fenster ein.' : r.why ? 'Da ist beim Lesen etwas schiefgegangen. Versuch es noch einmal. Der Fehler steht im Fehler-Protokoll (Einstellungen, ganz unten).' : !r.places.length ? `Hier erkenne ich weder Truhe noch Inventar. Öffne eins davon, nimm die Maus von den Sachen weg und drücke ${k} noch einmal.` : !core.state.settings.prices ? 'Die Preise von poe.ninja sind ausgeschaltet. Du kannst sie in den Einstellungen einschalten.' : null;
+    hoardNow = { rect: ask.rect, places: msg ? [] : r.places, sig, msg, keep: !r.why && !!r.places && !r.places.length, tags: !msg, failed: new Set(), league: leagueOf(core.state.settings.league) };
+    for (const p of hoardNow.places) if (p.kind !== 'quad') { p.mem = remember(hoardNow.league, p); p.extra = p.mem.extra; }
+    native.pressed(LEAVE); drawHoard(); if (!msg) loadHoard(hoardNow);
+  } finally { shooting = false; }
+}
+/** Fehlende Preislisten holen, hoechstens drei zugleich. Mit jeder wird die Anzeige vollstaendiger. */
+async function loadHoard(now) {
+  const todo = [...core.prices.types(now.places), MONEY].filter((a, i, l) => l.findIndex(x => x.type === a.type) === i && !feed.ready(a, now.league));
+  await Promise.all([0, 1, 2].map(async () => { for (let a; (a = todo.shift());) { const x = await feed.get(a, now.league); if (!x.data) now.failed.add(a.list + a.type); if (hoardNow === now) drawHoard(); } }));
+}
+/**
+ * Das Gedaechtnis eines Fachs bis zum Beenden: Summe und was du darin mit der Item-Taste geprueft hast. Namen haben normale Faecher
+ * auf dem Bild keine, also wird ein Fach daran wiedererkannt, was darin liegt. Leere Faecher merkt sich niemand.
+ */
+function remember(league, p) {
+  const all = sums.get(league) || new Map(), print = new Map(p.cells || []), grid = p.kind === 'grid'; sums.set(league, all); let m = all.get(p.kind);
+  if (grid) { const [best, v] = [...all.values()].filter(x => x.grid).map(x => [x, sameShare(x.print, print)]).sort((a, b) => b[1] - a[1])[0] || []; m = v >= 0.6 ? best : null; }
+  if (!m) { let n = 1; if (grid) while (all.has('grid' + n)) n++; m = { grid, title: HOARD[p.kind] + (grid && n > 1 ? ` ${n}` : ''), bag: p.kind === 'bag', extra: [], chaos: 0, div: 0 }; if (print.size || !grid && p.kind !== 'bag') all.set(grid ? 'grid' + n : p.kind, m); }
+  const same = (c, w, h) => { for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = c + y * 12 + x, a = m.print?.get(k), b = print.get(k); if (!a || !b || !near(a, b)) return false; } return true; };
+  m.extra = m.extra.filter(e => same(e.at, e.w, e.h)); m.print = print; return m; // liegt dort etwas anderes, gilt der alte Preis nicht mehr
+}
+/** Item-Taste, waehrend die Preise auf der Truhe stehen: Der Preis kommt auf den Platz unter der Maus und in die Summe. Ob das Fach noch dasselbe ist, ist sicher, denn jeder Klick nimmt die Preise weg. */
+function addPrice(r, p) {
+  const now = hoardNow; if (!now?.tags || !r?.ok || !r.text || !p) return;
+  const q = screen.dipToScreenPoint(p), x = (q.x - now.rect.x) / now.rect.height, y = (q.y - now.rect.y) / now.rect.height, t = now.places.find(({ cells, area: [l, o, w, h] }) => cells && x >= l && y >= o && x < l + w && y < o + h); if (!t) return;
+  const size = t.area[2] / 12, cell = Math.floor((y - t.area[1]) / size) * 12 + Math.floor((x - t.area[0]) / size), g = t.gear.find(k => { const c = cell % 12 - k.cell % 12, l = Math.floor(cell / 12) - Math.floor(k.cell / 12); return c >= 0 && l >= 0 && c < k.w && l < k.h; }); if (!g && !t.items.some(i => i.cell === cell)) return;
+  const R = rates(), list = r.sell?.parts?.list?.ex, div = list > 0 && R ? list / R.ex : r.est?.div, m = t.mem; m.extra = m.extra.filter(e => e.cell !== cell && e.text !== r.text && !(g && e.at === g.cell));
+  m.extra.push({ cell, at: g ? g.cell : cell, w: g?.w || 1, h: g?.h || 1, text: r.text, name: r.name, ask: div > 0 ? null : r.ask || null, div: div > 0 ? div : 0, est: !(list > 0) }); t.extra = m.extra; drawHoard(); hoardTimer(); loadHoard(now);
+}
+function drawHoard() {
+  const now = hoardNow, s = core.state.settings; if (!now || !hoard || hoard.isDestroyed()) return;
+  const r = screen.screenToDipRect(null, now.rect), b = { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) }, data = a => feed.ready(a, now.league) || feed.last(a, now.league) || (now.failed.has(a.list + a.type) ? undefined : null);
+  const places = now.places.map(p => ({ ...core.prices.hoard(p, data, p.extra, rates()?.chaos), title: HOARD[p.kind] || p.kind })), items = places.flatMap(p => p.items);
+  const best = [...places.flatMap(p => p.best).reduce((m, x) => { const o = m.get(x.key); m.set(x.key, o ? { ...o, count: o.count + x.count, chaos: o.chaos + x.chaos } : x); return m; }, new Map()).values()].sort((a, c) => c.chaos - a.chaos).slice(0, 6);
+  for (const i of items.filter(x => x.chaos >= 1).sort((a, c) => c.chaos - a.chaos).slice(0, 3)) i.top = true;
+  places.forEach((p, i) => { const m = now.places[i].mem; if (m && !p.load) Object.assign(m, { chaos: p.chaos, div: p.div, done: true, left: p.gear }); });
+  const all = [...(sums.get(now.league)?.values() || [])].filter(a => a.done).sort((a, c) => c.chaos - a.chaos), add = (l, k) => l.reduce((a, x) => a + x[k], 0), times = core.prices.types(now.places).map(t => data(t)?.seen).filter(Boolean);
+  now.nr = ++hoardNr; now.at = b; const w = hoard.getBounds(); if (w.width !== b.width || w.height !== b.height) hoard.setBounds({ x: w.x, y: w.y, width: b.width, height: b.height });
+  hoard.webContents.send('stash', { nr: now.nr, W: b.width, H: b.height, theme: core.overlay().theme, scale: s.scale, pics: PICS, key: s.keys.stash, check: s.keys.check, title: 'Truhe und Inventar', msg: now.msg, keep: now.keep, tags: now.tags, places, best, sum: { chaos: add(places, 'chaos'), div: add(places, 'div') }, all: all.map(({ title, chaos }) => ({ title, chaos })), total: { chaos: add(all, 'chaos'), div: add(all, 'div') }, rate: (R => (R ? R.ex / R.chaos : 0))(rates()), age: times.length ? Math.round((Date.now() - Math.min(...times)) / 60e3) : null });
+}
+const LEAVE = [1, 2, 0x1B, 0x20, 0x57, 0x41, 0x53, 0x44]; // Maustasten, Esc, Leertaste, W A S D
+/** Solange die Preise stehen: Ein Klick ins Spiel nimmt sie weg, Loslaufen oder Esc schliesst alles. */
+let leave = () => [native.pressed(LEAVE.slice(0, 2)), native.pressed(LEAVE.slice(2))];
+function watchHoard(hot) {
+  const [click, go] = leave(); if (hot) hoardTimer(); if (go) { hideHoard(); return; }
+  if (click && !hot && hoardNow?.tags) { hoardNow.tags = false; hoard.webContents.send('stash', null); drawHoard(); hoardTimer(); }
+}
+function hoardTimer() { clearTimeout(hoardT); hoardT = setTimeout(hideHoard, hoardNow?.tags ? 120000 : 14000); }
+function hideHoard() { clearTimeout(hoardT); if (!hoardNow) return; hoardNow = null; hoardNr++; park(hoard); hoard.webContents.send('stash', null); if (reader && !shooting) askReader({ forget: true }); refreshVisibility(); }
+function revealHoard(z) { if (!hoardNow) return; zones.set(hoard, z); if (!isOn(hoard)) { sit(hoard, hoardNow.at.x, hoardNow.at.y); hoardTimer(); } }
+
 // ------------------------------------------------------------------ Tastenkuerzel
 const ACTIONS = {
   check: checkKey,
+  stash: () => stashKey().catch(e => { errors.note('Truhe', e); toast('Die Truhe ließ sich nicht lesen.'); }),
   live: () => liveItem().catch(failed),
   done: () => { if (core.synced.has(core.char()?.name)) { const n = core.overlay().next?.[0]; toast(n ? `Punkte werden automatisch erkannt. Als Nächstes: ${n.d}` : 'Punkte werden automatisch erkannt.'); return; } if (core.char()?.free) { toast('Ohne Build gibt es keine Route.'); return; } const id = core.takeNext(); if (id !== null) { toast(`Gesetzt: ${core.tree.nodes[id].d}`); changed(); } },
   overlay: () => { const s = core.state.settings; s.overlayOn = !s.overlayOn; hideCard(); changed(); },
@@ -395,10 +494,10 @@ const reg = (k, fn) => { try { return globalShortcut.register(k, fn); } catch { 
 function bindKeys(force, want = 'alle') {
   globalShortcut.unregisterAll(); keysOn = want;
   if (TEST && !force) return;
-  const keys = Object.entries(core.state.settings.keys).filter(([, k]) => k), bad = [];
+  const keys = Object.entries(core.state.settings.keys).filter(([a, k]) => k && (a !== 'stash' || LOOTS)), bad = [];
   for (const [a, k] of keys) {
     if (want === 'aus' || want === 'app' && a !== 'app') continue;
-    const item = a === 'check' || a === 'live', fn = item ? oncePerPress(ACTIONS[a], () => native.isDown(k)) : ACTIONS[a];
+    const item = a === 'check' || a === 'live' || a === 'stash', fn = item ? oncePerPress(ACTIONS[a], () => native.isDown(k)) : ACTIONS[a];
     if (!reg(k, fn)) { bad.push(a); continue; }
     // Windows meldet F6 nicht, solange Alt, Umschalt oder Strg gedrueckt ist. Im Spiel haelt man Alt aber oft, um mehr zu sehen.
     if (item && /^F\d+$/.test(k)) for (const m of ['Alt', 'Shift', 'Control']) { const x = `${m}+${k}`; if (x !== 'Alt+F4' && !keys.some(([, o]) => o === x)) reg(x, fn); }
@@ -453,7 +552,7 @@ const synced = () => core.synced.has(core.char()?.name); // Punkte kommen aus de
 // Oeffnet eine Seite im Browser des Spielers. Im Test wird nie etwas geoeffnet.
 let openUrl = TEST ? () => {} : url => shell.openExternal(url), openInGame = TEST ? () => {} : url => openTrade(url);
 const API = {
-  boot: () => ({ ...core.boot(), planner: fs.existsSync(PLANNER()), native: native.available, pics: PICS, version: app.getVersion() }),
+  boot: () => ({ ...core.boot(), planner: fs.existsSync(PLANNER()), native: native.available, pics: PICS, loot: LOOTS, version: app.getVersion() }),
   view: () => ({ ...core.view(), keysFailed }),
   overlay: () => overlayData(),
   tree: () => core.data.tree,
@@ -512,6 +611,10 @@ const API = {
   copy: t => clipboard.writeText(String(t).slice(0, 300)),
   open: url => { if (/^https:\/\/(mobalytics\.gg|www\.pacestat\.com|outputlag\.com|poe\.ninja|poe2db\.tw|www\.pathofexile\.com|github\.com)\//.test(url)) shell.openExternal(url); },
   hideCard: () => hideCard(),
+  stashClose: () => hideHoard(),
+  stashReset: () => { if (!hoardNow) return; const all = sums.get(hoardNow.league), open = new Set(hoardNow.places.map(p => p.mem)); for (const [k, m] of all || []) if (!open.has(m)) all.delete(k); drawHoard(); },
+  // Nur auf Knopfdruck: das letzte Bild aufheben, um einen Erkennungsfehler zu finden. Es bleibt auf diesem PC.
+  stashPicture: async () => { const r = reader && await askReader({ keep: true }); if (!r?.data) return null; const f = path.join(DATA, 'truhe-bild.png'); await fs.promises.writeFile(f, nativeImage.createFromBitmap(Buffer.from(r.data), { width: r.width, height: r.height }).toPNG()); return path.join(path.basename(DATA), path.basename(f)); },
   logReady: () => logJob.catch(() => {}),
   keysPause: on => { keysPaused = !!on; switchKeys(native.gameFront()); }, // waehrend du in den Einstellungen eine neue Taste drueckst
   errors: () => { if (!fs.existsSync(ERRORS)) return false; if (!TEST) shell.showItemInFolder(ERRORS); return true; },
@@ -537,7 +640,8 @@ function dropOver() {
 }
 const high = new Map(); // wie hoch der Inhalt gerade ist
 ipcMain.on('size', (e, h, z, nr) => {
-  const w = BrowserWindow.fromWebContents(e.sender); if ((w !== over && w !== card) || !(h > 20) || w === card && nr !== cardNr) return;
+  const w = BrowserWindow.fromWebContents(e.sender); if (w === hoard && w) { if (nr === hoardNr && h > 20) revealHoard(Array.isArray(z) ? z : []); return; }
+  if ((w !== over && w !== card) || !(h > 20) || w === card && nr !== cardNr) return;
   high.set(w, Math.ceil(h)); zones.set(w, Array.isArray(z) ? z : []);
   if (w === card && cardAt) revealCard(high.get(w));
   else if (w === card && isOn(card)) { // Inhalt geaendert, z.B. anderes Waffenset: Karte bleibt ganz im Bild
@@ -557,17 +661,18 @@ function createTray() {
 }
 
 app.on('second-instance', () => { if (main) openMain(); });
-app.on('will-quit', () => { globalShortcut.unregisterAll(); watcher?.stop(); clearInterval(timer); if (saveT || saving || soonT) try { writeState(); } catch (e) { errors.note('Speichern', e); } });
+app.on('will-quit', () => { globalShortcut.unregisterAll(); reader?.terminate(); watcher?.stop(); clearInterval(timer); if (saveT || saving || soonT) try { writeState(); } catch (e) { errors.note('Speichern', e); } });
 app.on('window-all-closed', () => app.quit());
 app.whenReady().then(async () => {
   core = new Core(TEST ? null : readState());
   feed = new PriceFeed({ dir: path.join(DATA, 'preise'), load: TEST ? async () => { throw new Error('Im Test wird nichts geladen'); } : loader(net, app.getVersion()) }); core.money = rates; // Kurse von heute fuer die Schaetzung
   createMain(); createOverlay(); goFirst(); for (const ms of [1500, 5000]) setTimeout(TEST ? goFirst : warmUp, ms);
-  if (TEST) { require('../test/selftest').run({ app, core, main, over, card, API, push, part: PART, dir: DATA, errors: ERRORS, ACTIONS, createTray, bindKeys, keysFailed: () => keysFailed, startLog, checkItem, liveItem, switchKeys, native, setClip: f => { readClip = f; }, setOpen: f => { openUrl = f; }, setInGame: f => { openInGame = f; }, setCursor: f => { cursor = f; }, feed, openTrade, closeTrade, tradeOn: () => tradeOn, sendCard, warmUp, showCard, showSell, hideCard, checkKey, isOn, spots, settle, refresh: refreshVisibility, PARK, SHIFT, high: w => high.get(w), maxH: () => overlayData().maxH }); return; }
+  if (TEST) { require('../test/selftest').run({ app, core, main, over, card, API, push, part: PART, dir: DATA, errors: ERRORS, ACTIONS, createTray, bindKeys, keysFailed: () => keysFailed, startLog, checkItem, liveItem, switchKeys, native, setClip: f => { readClip = f; }, setOpen: f => { openUrl = f; }, setInGame: f => { openInGame = f; }, setCursor: f => { cursor = f; }, feed, openTrade, closeTrade, setShot: f => { shot = f; }, setOther: f => { other = f; }, other, setLeave: f => { leave = f; }, hoard: () => hoard, hoardOn: () => isOn(hoard), hoardNow: () => hoardNow, sums, LOOTS, tradeOn: () => tradeOn, sendCard, warmUp, showCard, showSell, hideCard, checkKey, isOn, spots, settle, refresh: refreshVisibility, PARK, SHIFT, high: w => high.get(w), maxH: () => overlayData().maxH }); return; }
   createTray(); bindKeys();
   timer = setInterval(refreshVisibility, 100); // nur: ist das Spiel im Vordergrund?
   let sT = null; const again = () => { clearTimeout(sT); sT = setTimeout(() => { settle(); push(); }, 400); };
   for (const e of ['display-added', 'display-removed', 'display-metrics-changed']) screen.on(e, again); for (const e of ['resume', 'unlock-screen']) powerMonitor.on(e, again); // auch nach dem Energiesparen
   if (core.state.settings.tradeIn !== 'browser') setTimeout(() => { if (!trade) makeTrade(); }, 4000); // Fenster fuer Live-Preise schon bereitlegen, ohne etwas zu laden
+  setTimeout(makeHoard, 3000); // Vorlagen schon laden, damit der erste Druck nicht wartet
   startLog().catch(oops('Logdatei', 'Logdatei'));
 });

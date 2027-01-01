@@ -1,0 +1,12 @@
+/* Preise auf Truhe und Inventar, dazu die Tafel mit der Summe */
+.tag { position: absolute; display: flex; align-items: center; justify-content: flex-end; gap: 2px; height: 17px; padding: 0 3px; border-radius: 3px; background: rgba(10, 12, 16, .86); color: var(--text); font: 650 12px/17px var(--sans); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; }
+.tag.long { font-size: 11px; letter-spacing: -.02em; } .tag.low, .tag.no { color: var(--dim); font-weight: 500; } .tag.no { justify-content: center; }
+.tag.top { background: linear-gradient(#5d4a1e, #43350f); color: #ffe9ae; box-shadow: 0 0 0 1px var(--gold); }
+.coin { display: inline-block; width: 1.25em; height: 1.25em; vertical-align: -.28em; margin-right: .2em; object-fit: contain; } .tag .coin { width: 14px; height: 14px; margin: 0; flex: none; }
+.loot { position: absolute; margin: 0; width: 300px; --alpha: .97; font-variant-numeric: tabular-nums; }
+.loot .head { cursor: default; } .loot .head:active { cursor: default; }
+.loot .big { font: 600 27px/1.15 var(--serif); font-variant-numeric: lining-nums tabular-nums; } .loot .big small { font: 500 14px/1.2 var(--sans); margin-left: 3px; } .loot .big .lone { margin: 0; font-size: 19px; font-weight: 600; } .loot .alt { color: var(--soft); }
+.loot dl { display: grid; grid-template-columns: 1fr auto; gap: 3px 0; } .loot dt { min-width: 0; padding-right: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .loot dd { text-align: right; }
+.loot dd .coin { margin: 0 0 0 .3em; } .loot .why .coin { margin-right: .35em; } .loot dt i { font-style: normal; color: var(--soft); } .loot .sum { font-weight: 650; border-top: 1px solid var(--line); padding-top: 4px; margin-top: 2px; } .loot .gold { color: var(--gold); font-weight: 650; }
+.loot p + p { margin-top: 5px; } .loot p + .row { margin: 10px 0 8px; } .loot h2 .lk { float: right; font-weight: 400; padding: 0; } .loot .why { font-size: 12.5px; } .loot .warn { color: var(--warn); }
+.loot .foot { align-items: center; } .lk { border: 0; background: none; padding: 2px 0; color: var(--ak); font-size: 12px; } .lk:hover { text-decoration: underline; }

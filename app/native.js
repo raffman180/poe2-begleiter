@@ -22,6 +22,8 @@ try {
     IsClipboardFormatAvailable: lib.func('int __stdcall IsClipboardFormatAvailable(uint32 format)'),
     GetOpenClipboardWindow: lib.func('void* __stdcall GetOpenClipboardWindow()'),
     GetAsyncKeyState: lib.func('int16 __stdcall GetAsyncKeyState(int vk)'),
+    GetClientRect: lib.func('int __stdcall GetClientRect(uintptr_t hWnd, _Out_ int32_t* r)'),
+    ClientToScreen: lib.func('int __stdcall ClientToScreen(uintptr_t hWnd, _Inout_ int32_t* p)'),
     GetClassNameW: lib.func('int __stdcall GetClassNameW(uintptr_t hWnd, _Out_ uint16_t* s, int max)'),
   };
   dwm = koffi.load('dwmapi.dll').func('int32 __stdcall DwmSetWindowAttribute(uintptr_t hWnd, uint32 attr, int32* value, uint32 size)');
@@ -74,9 +76,17 @@ function keyCode(name) {
   return f ? 0x6F + +f[1] : n ? 0x60 + +n[1] : /^[A-Z0-9]$/i.test(k) ? k.toUpperCase().charCodeAt(0) : NAMED[k] || 0;
 }
 const held = vk => !!u && (u.GetAsyncKeyState(vk) & 0x8000) !== 0;
+/** Wurde seit der letzten Frage eine dieser Tasten gedrueckt? Nur ja oder nein. */
+const pressed = list => { let hit = false; if (u) for (const vk of list) if (u.GetAsyncKeyState(vk) & 0x8001) hit = true; return hit; };
+/** Wo das Spielbild auf dem Bildschirm liegt, in echten Bildpunkten. null, wenn das Spiel nicht vorn ist. */
+function gameRect() {
+  const h = u ? u.GetForegroundWindow() : 0; if (!h || !front(h)) return null;
+  const r = new Int32Array(4), p = new Int32Array(2); if (!u.GetClientRect(h, r) || !u.ClientToScreen(h, p) || r[2] < 800 || r[3] < 600) return null;
+  return { x: p[0], y: p[1], width: r[2], height: r[3] };
+}
 const isDown = name => { const vk = keyCode(name); return vk > 0 && held(vk); };
 /** Haelt der Spieler gerade eine Maustaste? Oder Umschalt oder Alt? */
 const mouseDown = () => held(1) || held(2);
 const modDown = () => held(0x10) || held(0x12);
 
-module.exports = { ...module.exports, available: !!u, clipCount, clipReady, keyCode, isDown, mouseDown, modDown, isGame, foregroundTitle, gameInFront, gameFront, noFade, sendCopy, inputSize: u ? u.koffi.sizeof(u.INPUT) : 0 };
+module.exports = { ...module.exports, available: !!u, clipCount, clipReady, keyCode, isDown, pressed, gameRect, mouseDown, modDown, isGame, foregroundTitle, gameInFront, gameFront, noFade, sendCopy, inputSize: u ? u.koffi.sizeof(u.INPUT) : 0 };

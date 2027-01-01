@@ -14,6 +14,14 @@ Umgeformt mit `tools/build_data.py` aus:
 - [Exiled Exchange 2](https://github.com/Kvan7/Exiled-Exchange-2), MIT-Lizenz, Copyright (c) 2020 Alexander Drozdov
 - Deutsche Spieltexte zum Vergleich mit [poe2db.tw](https://poe2db.tw)
 
+## Truhe und Inventar lesen
+Das Erkennen in `app/engine/stash.js` folgt diesen beiden Programmen:
+
+- [PoEden Overlay](https://github.com/mirodrigom/poeden-overlay), MIT-Lizenz, Copyright (c) 2020 Alexander Drozdov, Copyright (c) 2026 Rodrigo Martinez
+- [poe2pricer](https://github.com/saxe78/poe2pricer), MIT-Lizenz, Copyright (c) 2026 saxe78
+
+Die Vorlagen dazu enthalten verkleinerte Bilder aus dem Spiel. Sie gehören Grinding Gear Games und liegen deshalb nicht in diesem Projekt.
+
 ## Preisschätzung
 `app/data/price.json` und `app/data/price.bin` sind ein eigenes Rechenmodell. Gelernt wurde aus Angebotspreisen, die [StashSage](https://github.com/rheinze08/StashSage) veröffentlicht hat, MIT-Lizenz, Copyright (c) 2026 Budodude.
 

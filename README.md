@@ -56,6 +56,7 @@ Schreib unter „Issues“, was du gemacht hast und was passiert ist. Hilfreich 
 ## Mitbauen
 - `npm test` startet alle Tests. Sie laufen unsichtbar und fassen das Spiel nicht an.
 - `npm run paket` baut die ZIP-Datei zum Herunterladen.
+- **Truhe und Inventar bewerten (F5)** geht nur mit Vorlagen, die kleine Bilder aus dem Spiel enthalten. Sie liegen deshalb nicht hier, und ohne sie fehlt die Taste. `tools/build_stash.py` baut sie aus zwei Dateien von [PoEden Overlay](https://github.com/mirodrigom/poeden-overlay), der Weg steht oben in der Datei.
 
 Stand der Daten: PoE2 1.0, Dezember 2026. Nach großen Patches können Punkte und Werte abweichen.
 

@@ -36,7 +36,7 @@ const gemText = raw => (raw || '').split(/\r?\n-{4,}\r?\n/).slice(1).map(s => s.
 const load = n => require(path.join(__dirname, 'data', n + '.json'));
 const EMPTY = () => ({ v: 1, active: null, chars: {}, custom: [], settings: {} });
 const DEFAULT_SETTINGS = {
-  keys: { check: 'F6', done: 'F7', overlay: 'F8', app: 'F9', live: 'F10' }, copy: 'auto', onlyInGame: true, overlayOn: true, compact: false,
+  keys: { check: 'F6', stash: 'F5', done: 'F7', overlay: 'F8', app: 'F9', live: 'F10' }, copy: 'auto', onlyInGame: true, overlayOn: true, compact: false,
   opacity: 0.94, scale: 1, pos: null, logOk: null, autoPts: true, logFile: null, welcomed: false, league: LEAGUES[0], prices: true, est: true, tradeIn: 'overlay', cardTab: 'price', cardTune: false,
 };
 const SLOT_DE = { weapon: 'Waffe', offhand: 'Zweite Hand', weapon2: 'Waffe (Set 2)', offhand2: 'Zweite Hand (Set 2)', helm: 'Helm', body: 'Körperrüstung', gloves: 'Handschuhe', boots: 'Stiefel', belt: 'Gürtel', amulet: 'Amulett', ring: 'Ring 1', ring2: 'Ring 2' };

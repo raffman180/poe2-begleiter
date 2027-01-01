@@ -12,13 +12,28 @@ PoE2 darf dafür nicht im echten Vollbild laufen. Stell im Spiel unter „Grafik
 ## Tasten im Spiel
 | Taste | Was passiert |
 |---|---|
+| **F5** | Zeigen, was Truhe und Inventar wert sind, noch einmal drücken schließt es |
 | **F6** | Item unter der Maus bewerten, noch einmal drücken schließt die Karte |
 | **F7** | Punkt gesetzt, nächsten zeigen |
 | **F8** | Overlay ein oder aus |
 | **F9** | Große App öffnen oder schließen |
 | **F10** | Live-Preise zum Item unter der Maus öffnen, noch einmal drücken schließt sie |
 
-Ist die Karte offen und du drückst F6 auf einem anderen Item, siehst du gleich dieses. Alle Tasten änderst du unter „Einstellungen“. Liegt eine Taste schon auf etwas anderem, tauschen beide. F6, F7, F8 und F10 gelten nur im Spiel und in den Fenstern des Begleiters, in anderen Programmen bleiben sie frei. F9 geht überall. F6 und F10 klappen auch, während du Alt gedrückt hältst. Das Overlay verschiebst du an der Kopfzeile.
+Ist die Karte offen und du drückst F6 auf einem anderen Item, siehst du gleich dieses. Alle Tasten änderst du unter „Einstellungen“. Liegt eine Taste schon auf etwas anderem, tauschen beide. F5, F6, F7, F8 und F10 gelten nur im Spiel und in den Fenstern des Begleiters, in anderen Programmen bleiben sie frei. F9 geht überall. F6 und F10 klappen auch, während du Alt gedrückt hältst. Das Overlay verschiebst du an der Kopfzeile.
+
+## Was sind Truhe und Inventar wert?
+*In der Fassung von GitHub gibt es F5 nicht, denn dafür braucht das Programm Bilder aus dem Spiel. Der Grund steht ganz unten bei den Quellen.*
+
+Öffne im Spiel deine Truhe, dein Inventar oder beides, nimm die Maus von den Sachen weg und drücke **F5**. Auf jeder Sache steht dann ihr Preis in Chaossphären, auch auf einzigartigen Items. Was weniger als eine Chaossphäre wert ist, steht in Erhabenen Sphären. Die drei wertvollsten sind golden. Daneben siehst du die Summe, was am meisten wert ist, und alle Fächer, die du seit dem Start gelesen hast, zusammengezählt.
+
+- **Seltene Items:** Auf ihnen steht „F6“, denn am Bild sieht man ihre Werte nicht. Halte die Maus darauf und drücke **F6**: Der geschätzte Preis kommt auf das Item und in die Summe. Er bleibt dort bis zum Beenden des Begleiters, solange das Item liegen bleibt.
+- **Weiteres Fach:** Fach öffnen und noch einmal F5. Dasselbe Fach zählt nicht doppelt, leere Fächer zählen nicht mit. „Von vorn zählen“ vergisst die alten.
+- **Schließen:** F5, das X, Esc oder einfach loslaufen. Klickst du ins Spiel, verschwinden nur die Preise auf den Sachen, denn danach liegt dort vielleicht etwas anderes.
+- **Was geht:** die Spezialfächer für Währung, Essenzen, Runen und so weiter, normale Fächer und das Inventar. Das große Fach mit 24 mal 24 Feldern geht nicht, die Zahlen darin sind zu klein.
+- **Zeichen:** „~“ heißt: geschätzt oder wenig gehandelt. Bei einzigartigen Items gilt der übliche Preis, gute Werte oder „verderbt“ erkennt das Bild nicht. Für eins davon genauer: Maus darauf und F6. Ein „?“ heißt: nicht sicher erkannt. Ein „–“ heißt: kein Preis bekannt. Rohe Gemmen sehen auf jeder Stufe gleich aus, deshalb steht auch dort in normalen Fächern „?“.
+- **Falsch erkannt?** Der Link unten speichert das gerade gelesene Bild im Ordner `daten` als `truhe-bild.png`. So lässt sich der Fehler finden. Sonst wird kein Bild gespeichert.
+
+Die Preise sind Richtwerte von poe.ninja, dieselben wie auf der Item-Karte.
 
 ## Die Item-Karte
 Nach F6 stehen oben die drei Antworten: **wie gut** (Note), **wie viel wert** (Preis) und **was tun** („Für dich“). Darunter kommen die Einzelheiten in zwei Ansichten. Die Karte merkt sich, welche du zuletzt offen hattest. Zu geht sie mit F6 oder dem X oben rechts.
@@ -121,7 +136,7 @@ Unter „Builds“ gibt es „In den Build-Planer von PoE2 kopieren“. Danach i
 ## Gut zu wissen
 - Fenster schließen beendet das Programm nicht. Beenden: Symbol neben der Uhr, Rechtsklick, „Beenden“.
 - Deine Daten liegen nur auf deinem PC, im Ordner `daten` (beim fertigen Paket in `%APPDATA%\PoE2 Begleiter`). Ins Internet geht das Programm von selbst nur für die Preislisten von poe.ninja, höchstens alle 10 Minuten je Warengruppe. Verschickt werden dabei nur Liga und Warengruppe. Abschalten kannst du das unter „Einstellungen“, „Preise“. Die Preisschätzung für seltene Items rechnet nur auf deinem PC. Die Handelsseite öffnet sich nur, wenn du „Angebote suchen“ anklickst oder F10 drückst. Das Programm liest und klickt darin nichts. Nur wenn du dort selbst Strg+C drückst, liest es einmal die Zwischenablage. Gemerkt wird davon nur der ausgerechnete Preis.
-- Das Programm liest keinen Spielspeicher, ändert keine Spieldateien und spielt nichts automatisch. F6 löst genau ein Strg+C aus und liest die Zwischenablage höchstens einmal, auch wenn du die Taste gedrückt hältst. Willst du das nicht, stelle „Item kopieren“ auf „Von Hand“.
+- Das Programm liest keinen Spielspeicher, ändert keine Spieldateien und spielt nichts automatisch. F6 löst genau ein Strg+C aus und liest die Zwischenablage höchstens einmal, auch wenn du die Taste gedrückt hältst. Willst du das nicht, stelle „Item kopieren“ auf „Von Hand“. F5 macht ein einziges Bild vom Spielfenster, liest es auf deinem PC und verwirft es. Ans Spiel geht dabei nichts.
 - Es ist nicht von Grinding Gear Games geprüft oder freigegeben. Benutzung auf eigene Verantwortung.
 - Stand der Daten: PoE2 1.0, 24.12.2026. Nach großen Patches können Punkte und Werte abweichen.
 
@@ -129,6 +144,7 @@ Unter „Builds“ gibt es „In den Build-Planer von PoE2 kopieren“. Danach i
 - Skilltree: offizieller Export von Grinding Gear Games
 - Bilder der drei Währungen (`app/data/chaos.webp`, `ex.webp`, `div.webp`): aus dem Spiel, Rechte bei Grinding Gear Games, geladen von poe.ninja. Sie sind nicht Teil der Fassung auf GitHub. Fehlen sie, zeigt das Programm nur die Namen
 - Preisschätzung: Angebotspreise aus dem Fan-Projekt [StashSage](https://github.com/rheinze08/StashSage) (Version 1.0.8, MIT-Lizenz, Copyright (c) 2026 Budodude). Das Rechenmodell ist ein eigenes, gebaut mit `tools/build_price.py`
+- Truhe und Inventar lesen: nach den Fan-Projekten [PoEden Overlay](https://github.com/mirodrigom/poeden-overlay) und [poe2pricer](https://github.com/saxe78/poe2pricer) (beide MIT-Lizenz). Die Vorlagen (`app/data/truhe.json.gz`, `truhe-bilder.json.gz`) enthalten kleine Bilder aus dem Spiel, Rechte bei Grinding Gear Games. Sie sind nicht Teil der Fassung auf GitHub, dort gibt es F5 deshalb nicht
 - Skills, Items und Werte: Path of Building PoE2 (MIT), Exiled Exchange 2 (MIT), poe2db.tw
 - Fertige Builds: Guides und Rangliste von PaceStat, Mobalytics und Outputlag, dazu Statistiken von poe.ninja. Die Links stehen bei jedem Build.
 - Die Reihenfolge der Punkte und eigene Builds berechnet dieses Programm. Eigene Builds sind Vorschläge und nicht im Spiel erprobt.
