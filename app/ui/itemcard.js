@@ -39,7 +39,7 @@ function versusHtml(v, sets) {
   const diff = x => (two ? '' : `<td class="num ${x.d > 0 ? 'up' : 'dn'}">${x.d > 0 ? '+' : '−'}${deNum(Math.abs(x.d), 2)}${x.u || ''}</td>`);
   return `<div class="sec vs"><div class="wl"><b>Vergleich mit ${v.self ? 'dem anderen' : 'dem'}, was du trägst</b>${!sets && v.set ? `<span class="q1">Waffenset ${v.set}</span>` : ''}</div>${sets ? `<div class="tabs">${sets.map((x, n) => `<button class="btn q ${x.set === v.set ? 'on' : ''}" data-vs="${n}">Waffenset ${x.set}</button>`).join('')}</div>` : ''}${names}${grades || rows.length ? `<table><tr><th></th><th>${v.self ? 'Dieses' : 'Neu'}</th>${v.cols.map(c => `<th>${two ? short(c) : v.self ? 'Anderes' : 'Deins'}</th>`).join('')}${two ? '' : '<th></th>'}</tr>
     ${grades ? `<tr><td>Note</td><td>${g(v.grade)}</td>${v.cols.map(c => `<td>${g(c.grade)}</td>`).join('')}${two ? '' : '<td></td>'}</tr>` : ''}
-    ${[[null, ''], ['prefix', 'Präfix'], ['suffix', 'Suffix']].map(([side, name]) => { const list = rows.filter(x => (x.side || null) === side); return list.length ? `${name ? `<tr class="gh"><td colspan="${v.cols.length + (two ? 2 : 3)}">${name}</td></tr>` : ''}${list.map(x => `<tr><td>${esc(x.k)}</td>${x.s.map((y, n) => `<td class="num ${two && x.best[n] ? 'up' : y === '–' ? 'q1' : ''}">${esc(y)}${lev(x.lv?.[n])}</td>`).join('')}${diff(x)}</tr>`).join('')}` : ''; }).join('')}</table>` : ''}
+    ${[[null, ''], ['prefix', 'Präfix'], ['suffix', 'Suffix'], ['both', 'Präfix und Suffix']].map(([side, name]) => { const list = rows.filter(x => (x.side || null) === side); return list.length ? `${name ? `<tr class="gh"><td colspan="${v.cols.length + (two ? 2 : 3)}">${name}</td></tr>` : ''}${list.map(x => `<tr><td>${esc(x.k)}</td>${x.s.map((y, n) => `<td class="num ${two && x.best[n] ? 'up' : y === '–' ? 'q1' : ''}">${esc(y)}${lev(x.lv?.[n])}</td>`).join('')}${diff(x)}</tr>`).join('')}` : ''; }).join('')}</table>` : ''}
     ${same.length ? `<div class="q1 lost">Gleich: ${[...(grades ? [] : ['Note']), ...same.map(x => x.k)].map(esc).join(', ')}.</div>` : ''}
     ${v.gain?.length ? `<div class="lost"><span class="up">Nur auf ${v.self ? 'diesem' : 'dem neuen'}:</span> ${v.gain.map(esc).join('. ')}</div>` : ''}${v.cols.map((c, n) => (v.lost[n].length ? `<div class="lost"><span class="dn">Nur auf ${two ? short(c) : 'deinem'}:</span> ${v.lost[n].map(esc).join('. ')}</div>` : '')).join('')}${v.goal ? `<div class="q1 lost">Gut für Stufe ${v.level} sind ${deNum(v.goal)} Schaden pro Sekunde.</div>` : ''}</div>`;
 }
@@ -47,7 +47,7 @@ function versusHtml(v, sets) {
 /** Was sich gegenueber dem getragenen Item aendert, in einer Zeile, dazu fehlende oder verlorene Widerstaende. */
 const changeHtml = w => (w ? `${w.line ? `<div class="chg">${esc(w.line)}</div>` : ''}${w.notes.map(n => `<div class="chg q1">${esc(n)}</div>`).join('')}` : '');
 
-/* Preise stehen immer in Chaossphaeren. Kleine Betraege stehen dazu in Erhabenen, grosse in Goettlichen Sphaeren.
+/* Preise stehen in Chaossphaeren, unter einer in Erhabenen Sphaeren. So kann man die Zahl genau so beim Haendler eingeben. Bei grossen stehen die Goettlichen dabei.
    Gerechnet wird in Goettlichen Sphaeren (div). Kurse R: { ex, chaos } = so viele gibt es davon fuer eine Goettliche. */
 const COIN = { chaos: ['Chaossphäre', 'Chaossphären'], ex: ['Erhabene Sphäre', 'Erhabene Sphären'], div: ['Göttliche Sphäre', 'Göttliche Sphären'] };
 /** Bild der Waehrung (../data). Der Name steht immer daneben, deshalb kein Ersatztext. */
@@ -69,19 +69,16 @@ const small = (div, R, exact) => div * R.chaos < (exact ? 0.95 : 0.75);
 const inWords = (div, R, exact) => (!small(div, R, exact) ? coins(div * R.chaos, 'chaos', exact) : div * R.ex >= 0.95 ? coins(div * R.ex, 'ex', exact) : 'weniger als 1 Erhabene Sphäre');
 /** Kurz fuer die zweite Waehrung neben dem Preis: "8 Erhabene", "4,3 Göttliche". */
 const brief = (x, unit, exact) => `${deNum(tidy(x, exact), 1)} ${unit === 'ex' ? 'Erhabene' : 'Göttliche'}`;
-/** Der Preis noch einmal in der Waehrung, in der man ihn im Kopf hat: Kleines in Erhabenen, Grosses in Goettlichen. */
-const second = (div, R, exact) => (small(div, R, exact) ? (div * R.ex >= 0.95 || !exact ? brief(Math.max(1, div * R.ex), 'ex', exact) : 'unter 1 Erhabene') : div >= 0.95 ? brief(div, 'div', exact || div < 10) : '');
+/** Grosse Preise noch einmal in Goettlichen. */
+const second = (div, R, exact) => (!small(div, R, exact) && div >= 0.95 ? brief(div, 'div', exact || div < 10) : '');
 /**
- * Der Preis-Baustein, ueberall gleich: links Name und grosse Zahl, rechts Sicherheit oder Verlauf und die zweite Waehrung,
- * darunter die Spanne. low und high in Goettlichen, der Punkt zeigt, wo der Preis dazwischen liegt. exact: echte Preise, sonst glatte Zahlen.
+ * Der Preis-Baustein, ueberall gleich: links Name und ein einziger Preis, rechts Herkunft oder Verlauf und die zweite Waehrung, darunter der Beleg.
+ * exact: echte Preise, sonst glatte Zahlen. self: Es geht um die Erhabene Sphaere selbst, ihr Preis steht nicht in Erhabenen da.
  */
-function worthHtml({ name, div, R, exact, low, high, right = '', side, notes = [] }) {
-  const tiny = small(div, R, exact), n = x => tidy(x * R.chaos, exact), main = tiny ? 'unter 1' : deNum(n(div), 1), one = tiny || n(div) === 1;
-  const end = x => (!(x > 0) ? null : !small(x, R, exact) ? deNum(n(x), 1) + (tiny ? ` ${COIN.chaos[n(x) === 1 ? 0 : 1]}` : '') : exact && x * R.ex >= 0.95 ? brief(x * R.ex, 'ex', true) : 'unter 1');
-  let a = end(low), b = end(high); if (a === main) a = null; if (b === main) b = null; if (tiny && !exact && a === 'unter 1') a = null;
-  const at = a && b ? Math.min(0.92, Math.max(0.08, Math.log(div / low) / Math.log(high / low))) : a ? 1 : 0;
-  return `<div class="wl"><span>${name}</span><span>${right}</span></div><div class="wn"><b>${esc(main)}</b><span>${pic('chaos')}${COIN.chaos[one ? 0 : 1]}</span><small>${pics(side ?? second(div, R, exact))}</small></div>
-    ${a || b ? `<div class="wr"><i style="--at:${at.toFixed(2)}"></i>${a ? `<span>Schnell weg <b>${a}</b></span>` : '<span></span>'}${b ? `<span>Mit Geduld <b>${b}</b></span>` : ''}</div>` : ''}${notes.length ? `<div class="wt">${notes.join(' ')}</div>` : ''}`;
+function worthHtml({ name, div, R, exact, right = '', side, notes = [], self }) {
+  const unit = small(div, R, exact) && !self ? 'ex' : 'chaos', x = div * R[unit], none = exact && x < 0.95, n = tidy(x, exact);
+  return `<div class="wl"><span>${name}</span><span>${right}</span></div><div class="wn"><b>${none ? 'unter 1' : deNum(n, 1)}</b><span>${pic(unit)}${COIN[unit][none || n === 1 ? 0 : 1]}</span><small>${pics(side ?? second(div, R, exact))}</small></div>${notes.length ? `
+    <div class="wt">${notes.join(' ')}</div>` : ''}`;
 }
 /** Verlauf der letzten 7 Tage als kleine Linie. */
 function trendHtml(t) {
@@ -108,33 +105,35 @@ function priceText(p) {
   if (p.unsure) notes.push(p.unique ? 'Es gibt nur wenige Angebote, der Preis ist unsicher.' : 'Wird kaum gehandelt, der Preis ist unsicher.');
   else if (p.unique) notes.push('Mit guten Werten ist es mehr wert.');
   const age = priceAge(p.time); if (age) notes.push(age);
-  return worthHtml({ name: n > 1 ? 'Preis pro Stück' : 'Preis', div: p.div, R, exact: true, right: t.right, side: t.line || also, notes });
+  return worthHtml({ name: n > 1 ? 'Preis pro Stück' : 'Preis', div: p.div, R, exact: true, self, right: t.right, side: t.line || also, notes });
 }
 const priceSec = r => (r.price ? `<div class="sec worth pr" data-price>${priceText(r.price)}</div>` : '');
 
-/** Preis aus echten Angeboten (engine/sell.js): links zum schnellen Verkaufen, rechts zum Versuchen. */
+/** Preis aus echten Angeboten (engine/sell.js). */
 function sellSec(s, R) {
   if (!s) return '';
   const m = Math.floor(Math.max(0, Date.now() - s.time) / 60e3), h = Math.round(m / 60), age = m < 1 ? '' : m < 60 ? `vor ${m} ${m === 1 ? 'Minute' : 'Minuten'}` : `vor ${h} ${h === 1 ? 'Stunde' : 'Stunden'}`;
-  const { quick, list, wait } = s.parts, known = R?.chaos > 0 && list.ex, at = p => p && p.ex / R.ex, notes = [`${s.count} ${s.count === 1 ? 'Angebot' : 'Angebote'}${age ? `, ${age}` : ''}.`], right = trust(s.trust);
+  const { list } = s.parts, known = R?.chaos > 0 && list.ex, notes = [`${s.count} ${s.count === 1 ? 'Angebot' : 'Angebote'}${age ? `, ${age}` : ''}.`];
   if (s.skipped) notes.push(`${s.skipped === 1 ? 'Ein auffällig billiges Angebot zählt' : `${s.skipped} auffällig billige Angebote zählen`} nicht.`);
   if (s.ignored) notes.push(`${s.ignored} in anderer Währung ${s.ignored === 1 ? 'zählt' : 'zählen'} nicht.`);
-  if (s.unsure === 'few') notes.push('Es gibt nur wenige Angebote.'); if (s.unsure === 'wide') notes.push('Die Preise liegen weit auseinander.');
-  if (!known) return `<div class="wl"><span>Stell es ein für</span><span>${right}</span></div><div class="wn"><b>${esc(list.n)}</b><span>${pics(` ${esc(list.unit)}`)}</span></div><div class="wt">${[quick && `Schnell weg für ${esc(quick.n)}.`, wait && `Mit Geduld ${esc(wait.n)}.`, ...notes].filter(Boolean).join(' ')}</div>`; // ohne Kurs bleibt die Waehrung der Angebote
-  return worthHtml({ name: 'Stell es ein für', div: at(list), R, exact: true, low: at(quick), high: at(wait), right, side: COIN.chaos.includes(list.unit) ? undefined : `${esc(list.n)} ${esc(list.unit.split(' ')[0])}`, notes });
+  if (s.unsure) notes.push(s.unsure === 'few' ? 'Das sind wenige, der Preis ist unsicher.' : 'Sie liegen weit auseinander, der Preis ist unsicher.');
+  if (!known) return `<div class="wl"><span>Stell es ein für</span></div><div class="wn"><b>${esc(list.n)}</b><span>${pics(` ${esc(list.unit)}`)}</span></div><div class="wt">${notes.join(' ')}</div>`; // ohne Kurs bleibt die Waehrung der Angebote
+  const div = list.ex / R.ex, own = COIN.chaos.includes(list.unit) || small(div, R, true) && COIN.ex.includes(list.unit); return worthHtml({ name: 'Stell es ein für', div, R, exact: true, side: own ? undefined : `${esc(list.n)} ${esc(list.unit.split(' ')[0])}`, notes });
 }
-const trust = t => `Sicherheit <b class="${{ hoch: 'q3', mittel: '', gering: 'dn' }[t]}">${t}</b>`;
-/** Eigene Schaetzung (engine/estimate.js): drei Preise und was die billigsten gleich guten Angebote gekostet haben. grade: Note vom Item. Eine gute Note und ein kleiner Preis sind kein Widerspruch, das steht dann dabei. */
+/** Eigene Schaetzung (engine/estimate.js): ein Preis und woran man ihn sieht. grade: Note vom Item. Eine gute Note und ein kleiner Preis sind kein Widerspruch, das steht dann dabei. */
 const DAY = d => new Date(d + 'T12:00').toLocaleDateString('de-DE', { day: 'numeric', month: 'long' });
 function estText(e, grade) {
-  const R = e.rates, low = small(e.div, R), b = e.better, day = DAY(e.date), old = (Date.now() - new Date(e.date)) / 864e5 > 21, notes = [], late = b[0] > Math.max(e.div * 1.25, 1.05 / R.ex); // unter einer Erhabenen gibt es keine Preise
-  notes.push(b.length > 2 ? low && /^[SA]$/.test(grade) && !late ? `Stark zum Tragen, aber am ${day} gab es gleich gute oder bessere schon für ${inWords(b[0], R, true)}.` : `Gleich gute oder bessere gab es am ${day} ${late ? 'erst' : 'schon'} für ${inWords(b[0], R, true)}.` : b.length ? `Nur ${b.length === 1 ? 'ein Angebot' : '2 Angebote'} vom ${day} ${b.length === 1 ? 'war' : 'waren'} so gut.` : `Am ${day} war kein Angebot so gut.`);
+  const R = e.rates, low = small(e.div, R), b = e.better, day = DAY(e.date), old = (Date.now() - new Date(e.date)) / 864e5 > 21, notes = [], late = b[0] > Math.max(e.div * 1.25, 1.05 / R.ex), least = low && tidy(e.div * R.ex) === 1; // unter einer Erhabenen gibt es keine Preise
+  if (b.length > 2) {
+    const p = inWords(b[0], R, true);
+    notes.push(late ? `Am ${day} wärst du damit der Billigste gewesen: Gleich gute oder bessere kosteten mindestens ${p}.` : low && /^[SA]$/.test(grade) ? `Stark zum Tragen, aber am ${day} gab es gleich gute oder bessere schon für ${p}.` : `${least ? 'Verkaufen lohnt sich kaum. ' : ''}Gleich gute oder bessere gab es am ${day} schon für ${p}.`); if (e.wide) notes.push('Solche Items werden sehr verschieden teuer angeboten, der Preis ist unsicher.');
+  } else notes.push(`${b.length ? `Nur ${b.length === 1 ? 'ein Angebot' : '2 Angebote'} vom ${day} ${b.length === 1 ? 'war' : 'waren'} so gut` : `Am ${day} war kein Angebot so gut`}, der Preis ist unsicher.`);
   if (e.asked) { // liegt schon beim Haendler
-    const a = e.asked, n = a.below; notes.push(`Eingestellt für ${coins(a.n, a.unit, true)}: ${a.div > e.hi * 1.05 ? (n ? `${deNum(n)} mindestens so ${n === 1 ? 'gutes war' : 'gute waren'} billiger` : 'mehr als geschätzt') : a.div < e.lo * 0.95 ? 'weniger als geschätzt' : 'passt zur Schätzung'}.`);
+    const a = e.asked, n = a.below; notes.push(`Eingestellt für ${coins(a.n, a.unit, true)}: ${a.div > e.div * 1.3 ? (n ? `zu teuer, ${deNum(n)} mindestens so ${n === 1 ? 'gutes war' : 'gute waren'} billiger` : 'wahrscheinlich zu teuer') : a.div < e.div * 0.7 ? 'günstig' : 'passt'}.`);
   }
   if (old) notes.push(`Die Angebote sind vom ${day} und schon alt.`); if (e.other) notes.push(`Die Preise sind aus der Liga ${esc(e.league)}. In deiner Liga können sie anders sein.`);
   if (e.lost.length) notes.push(`Nicht eingerechnet: ${e.lost.slice(0, 2).map(esc).join('; ')}${e.lost.length > 2 ? ' und mehr' : ''}.`);
-  return worthHtml({ name: 'Geschätzter Wert', div: e.div, R, low: e.lo, high: e.hi, right: trust(e.wide || old || e.other ? 'gering' : 'mittel'), notes });
+  return worthHtml({ name: 'Stell es ein für', div: e.div, R, right: 'geschätzt', notes });
 }
 /** Womit gesucht wird. Waehlbar, wie eng. */
 const MODES = [['near', 'Ähnlich', 'Die drei wichtigsten Werte, bis 10 % niedriger'], ['exact', 'Genau', 'Mehr Werte, mindestens so hoch wie auf deinem Item'], ['wide', 'Breit', 'Die zwei wichtigsten Werte, bis 25 % niedriger. Findet am meisten']];
@@ -179,7 +178,7 @@ function sellCard(r, o) {
   const steps = `<div class="sec"><ol class="st"><li>Warte, bis Angebote zu sehen sind, und klick auf eine leere Stelle der Seite</li><li>${k('Strg')} ${k('A')} markiert alles</li><li>${k('Strg')} ${k('C')} rechnet deinen Preis aus</li></ol></div>`;
   return `<div class="ic"><div class="ans">${head('', `<strong class="r-${esc(r.rarity)}">${esc(r.name)}</strong><span class="sub">Was ist es wert?</span>`, o)}${r.none ? '<div class="sec dn">In dem kopierten Text stehen keine Preise.</div>' : ''}${r.sell ? `<div class="sec worth sell">${sellSec(r.sell, r.rates)}</div>` : ''}</div>${r.sell ? '' : steps}
     ${m ? `<div class="sec q1">Startsuche: ${wants(m)}</div>` : ''}
-    <div class="sec tp"><ul>${r.sell ? '<li>Ist deins besser als die billigsten Angebote? Dann nimm den oberen Preis.</li><li>Nach einem Tag nicht verkauft? Geh 10 bis 20 % runter.</li>' : r.none ? '<li>Klappt es nicht? Tipp die Preise in der App unter „Items bewerten“ ein.</li>' : '<li>Keine Treffer? Senke auf der Seite einen Wert oder schalte ihn aus.</li>'}</ul></div></div>`;
+    <div class="sec tp"><ul>${r.sell ? '<li>Nach einem Tag nicht verkauft? Geh 10 bis 20 % runter.</li>' : r.none ? '<li>Klappt es nicht? Tipp die Preise in der App unter „Items bewerten“ ein.</li>' : '<li>Keine Treffer? Senke auf der Seite einen Wert oder schalte ihn aus.</li>'}</ul></div></div>`;
 }
 
 function itemCard(r, o = {}) {

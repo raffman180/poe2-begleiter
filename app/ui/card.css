@@ -24,7 +24,7 @@
 /* Punkte zwischen den Angaben: bricht die Zeile um, verschwindet der Punkt am Zeilenanfang */
 .ic-top .dots { display: block; overflow: hidden; } .dots > span { display: flex; flex-wrap: wrap; margin-left: -14px; } .dots i { font-style: normal; padding-left: 14px; position: relative; } .dots i::before { content: "·"; position: absolute; left: 5px; color: var(--dim); }
 /* Preis */
-.wl, .wn, .wr { display: flex; justify-content: space-between; gap: 10px; }
+.wl, .wn { display: flex; justify-content: space-between; gap: 10px; }
 .wl { color: var(--soft); } .wl span + span { text-align: right; } .wl b { font-weight: 650; }
 .wn { align-items: baseline; justify-content: flex-start; flex-wrap: wrap; gap: 0 7px; font-variant-numeric: lining-nums tabular-nums; }
 .wn b { font: 600 2.45em/1.18 var(--serif); font-variant-numeric: lining-nums; white-space: nowrap; }
@@ -32,9 +32,6 @@
 .wn small { margin-left: auto; font-size: 1em; color: var(--soft); text-align: right; }
 .coin { width: 1.6em; height: 1.6em; vertical-align: -.28em; margin: -.2em .25em -.2em 0; filter: brightness(1.25); } /* so gross wie die Zeile, sonst waechst sie */
 .wait { color: var(--dim); }
-.wr { position: relative; padding-top: 11px; color: var(--dim); font-variant-numeric: lining-nums tabular-nums; } .wr b { color: var(--text); font-weight: 650; }
-.wr::before { content: ""; position: absolute; inset: 4px 0 auto; height: 3px; border-radius: 3px; background: var(--line2); }
-.wr i { position: absolute; top: 0; left: calc((100% - 11px) * var(--at, 0)); width: 11px; height: 11px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 2.5px var(--ground, #1a1d22); }
 .wt { color: var(--dim); padding-top: 4px; text-wrap: pretty; } .wt b { font-weight: 650; } .nb { white-space: nowrap; }
 .spark { width: 80px !important; height: 22px !important; color: var(--soft); align-self: center; } .spark.up { color: var(--good); } .spark.dn { color: var(--bad); } .spark circle { fill: currentColor; stroke: none; }
 /* Was tun */

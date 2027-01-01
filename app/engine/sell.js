@@ -54,6 +54,7 @@ class Sell {
   /**
    * Der Vorschlag. Angebote sind Wuensche, keine Verkaeufe: Gekauft wird zuerst das Guenstige. Deshalb zaehlt, wo mehrere
    * Angebote dicht beieinander anfangen. Einzelne Lockpreise darunter und Mondpreise darueber aendern daran nichts.
+   * Heraus kommt ein Preis: so viel wie das erste davon, hoechstens 90 % von dem, was die billigsten fuenf ueblich verlangen.
    */
   suggest(offers, data) {
     if (!offers?.length) return null;
@@ -66,8 +67,7 @@ class Sell {
     const all = use.map(o => ({ cur: o.cur, v: o.n * rates.get(o.cur) })).sort((a, b) => a.v - b.v), v = all.map(o => o.v), n = v.length;
     const need = n >= 8 ? 3 : n >= 4 ? 2 : 1, last = Math.ceil(n / 3); let start = 0;
     for (let i = 0; i < last; i++) if (v.filter(x => x >= v[i] && x <= v[i] * NEAR).length >= need) { start = i; break; }
-    const near = all.slice(start, start + 5), first = near.map(o => o.v), list = mid(first), rest = mid(v.slice(start));
-    const quick = Math.min(first[0], list * 0.9), wait = Math.min(list * 1.8, Math.max(list * 1.2, rest));
+    const near = all.slice(start, start + 5), first = near.map(o => o.v), usual = mid(first), price = Math.min(first[0], usual * 0.9);
     // Vorgeschlagen wird die Waehrung, in der auch die Nachbarn einstellen, solange es dort glatt aufgeht
     const votes = c => near.filter(o => o.cur === c).length, order = [...rates.keys()].filter(c => WORDS[c] || rates.size === 1).sort((a, b) => votes(b) - votes(a) || (b === DIV) - (a === DIV) || (b === EX) - (a === EX));
     const smooth = (x, c) => { const y = x / rates.get(c); return y >= 0.95 && Math.abs(Math.round(y) - y) / y <= ROUND; };
@@ -75,10 +75,10 @@ class Sell {
       const cur = [c0, ...order].find(c => c && smooth(x, c)) || order.filter(c => x >= 0.95 * rates.get(c)).sort((a, b) => rates.get(a) - rates.get(b))[0];
       return cur ? { n: Math.round(x / rates.get(cur)), cur } : { n: 1, cur: order.slice().sort((a, b) => rates.get(a) - rates.get(b))[0], less: true };
     };
-    const a = show(list), b = show(quick, a.cur), c = show(wait, a.cur), say = p => this.words(p), part = (p, v) => ({ ex: !rates.has(EX) ? null : p.less ? v : p.n * rates.get(p.cur), n: p.less ? '< 1' : p.n.toLocaleString('de-DE'), unit: (WORDS[p.cur] || [this.de.get(p.cur) || p.cur])[p.n === 1 ? 0 : 1] || this.de.get(p.cur) || p.cur });
+    const same = show(usual), less = show(price, same.cur), a = less.less ? same : less, part = (p, v) => ({ ex: !rates.has(EX) ? null : p.less ? v : p.n * rates.get(p.cur), n: p.less ? '< 1' : p.n.toLocaleString('de-DE'), unit: (WORDS[p.cur] || [this.de.get(p.cur) || p.cur])[p.n === 1 ? 0 : 1] || this.de.get(p.cur) || p.cur });
     const wide = first.at(-1) / first[0], unsure = n < 5 ? 'few' : wide > 3 ? 'wide' : null;
-    return { parts: { list: part(a, list), quick: b.less || say(b) === say(a) ? null : part(b, quick), wait: say(c) === say(a) ? null : part(c, wait) }, // ex: derselbe Preis in Erhabenen, wenn der Kurs bekannt ist
-       trust: unsure ? 'gering' : n >= 8 && wide <= 1.6 ? 'hoch' : 'mittel', list: say(a), quick: b.less || say(b) === say(a) ? null : say(b), wait: say(c) === say(a) ? null : say(c), count: n, skipped: start, ignored: offers.length - n, unsure };
+    return { parts: { list: part(a, price) }, // ex: derselbe Preis in Erhabenen, wenn der Kurs bekannt ist
+      list: this.words(a), count: n, skipped: start, ignored: offers.length - n, unsure };
   }
 
   /** Preis in Worten. */

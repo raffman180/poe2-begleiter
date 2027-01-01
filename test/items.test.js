@@ -183,8 +183,16 @@ test('Skill-Karte ohne Build nennt keine Rolle im Build, unbekannte Gemmen zeige
 });
 test('Karte sagt nichts doppelt, Preisfeld nur, wo es eine Suche gibt', () => {
   const c = make('shadow-dagger', 18), low = c.checkItem(S.weakTrap), html = k => card(c.checkItem(S[k]));
-  assert.doesNotMatch(html('boots'), /hoher Wurf/); assert.match(html('boots'), /Geschätzter Wert/); assert.match(html('weakTrap'), /Noch kein Preis/); assert.match(html('uniqueTalisman'), /Angebote suchen/);
+  assert.doesNotMatch(html('boots'), /hoher Wurf/); assert.match(html('boots'), /Stell es ein für/); assert.match(html('weakTrap'), /Noch kein Preis/); assert.match(html('uniqueTalisman'), /Angebote suchen/);
   assert.ok(!'SAB'.includes(low.all.grade)); for (const k of ['unid', 'currency', 'gem']) assert.doesNotMatch(html(k), /Noch kein Preis|Angebote suchen/, k);
-  for (const k of Object.keys(S)) assert.doesNotMatch(html(k).replace(/Sicherheit <b[^>]*>\w+<\/b>/g, ''), /Spitzenwert|bringt wenig|>stark<|>mittel<|>niedrig<|\bP\d\b|\bS\d\b/, `${k}: nur Woerter aus dem Spiel`);
+  for (const k of Object.keys(S)) assert.doesNotMatch(html(k), /Spitzenwert|bringt wenig|>stark<|>mittel<|>niedrig<|\bP\d\b|\bS\d\b/, `${k}: nur Woerter aus dem Spiel`);
   for (const k of Object.keys(S)) { const a = c.checkItem(S[k]).all; for (const n of a?.named || []) assert.ok(a.rows.some(r => n.startsWith(r.label || n)), `${k}: ${n} steht in der Liste`); }
+});
+test('Amulett: richtige Woerter, ein Wert aus Praefix und Suffix, und wer davon schlechter wird', () => {
+  const I = core.items, v = I.versus(I.parse(S.lifeAmulet), [I.parse(S.trapAmulet)]), k = v.rows.map(r => r.k); assert.ok(k.includes('Energieschild') && k.includes('Leben'), k.join()); assert.ok(!k.some(x => /^Maximale[mn] /.test(x)), k.join());
+  const r = v.rows.find(x => x.k === 'Seltenheit gefundener Gegenstände'); assert.equal(r.side, 'both'); assert.deepEqual(r.lv, [null, [1, 1]]);
+  const c = new Core(null); c.ensureChar('A', { cls: 'Shadow', level: 72 }); c.state.active = 'A'; const gear = c.char().gear, say = () => c.checkItem(S.lifeAmulet); gear.weapon = S.realDagger; gear.amulet = S.trapAmulet;
+  const one = say(); assert.match(one.verdict, /besser/i); assert.ok(!one.compare.why.notes.some(x => /Waffenset 2/.test(x)), 'nur Dolche: kein Hinweis');
+  gear.weapon2 = S.goodTrap; c.char().last = 'shadow-dagger'; const two = say(); assert.match(two.compare.why.notes[0], /^Mit Falle \(Waffenset 2\) wird dein Schaden kleiner: etwa −\d+\s%\.$/); assert.equal(two.verdict, 'Besser mit Dolch, schlechter mit Falle'); delete c.char().last; const three = say(); assert.equal(three.verdict, two.verdict); assert.ok(three.compare.dmg >= 0 && three.compare.delta >= 3, 'die Zahlen gelten fuer den Dolch, nicht fuer die Mischung');
+  gear.weapon = S.goodTrap; gear.weapon2 = null; assert.doesNotMatch(JSON.stringify(say()), /Waffenset 2\)/);
 });

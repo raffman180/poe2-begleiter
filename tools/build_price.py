@@ -52,6 +52,7 @@ EXTRA = ['~ele', '~res', '~attr', '~mods']  # Summen, die das Programm genauso b
 TREES = dict(loss='quantile', max_iter=250, learning_rate=.07, max_leaf_nodes=31, min_samples_leaf=25, l2_regularization=2, max_features=.4, random_state=1)
 CURVES = dict(max_iter=300, learning_rate=.1, max_leaf_nodes=4, min_samples_leaf=30, l2_regularization=5, interaction_cst='no_interactions', random_state=1)
 CUTS = (.2, .5, .8)
+SALE = .25             # Der Preis zum Einstellen liegt so weit ueber dem guenstigen Fuenftel, 1 waere die Mitte. Angebote sind Wuensche, verkauft wird am billigen Ende
 RANK = (1, 3, 10)      # Teurer als das soundsovielte bessere Angebot wird keiner der drei Preise
 SEEN = np.log(1.15)    # Macht ein Wert das Item nicht mindestens 15 % teurer, spielt er beim Nachsehen keine Rolle
 NEAR = .95             # So viel von einem Wert muss ein anderes Angebot haben, damit es als mindestens so gut gilt
@@ -187,20 +188,26 @@ def learn(x, y, f):
 
 
 def three(c, o, ms, x):
-    """Schnell weg, Wert, mit Geduld. Dazu, was die Modelle allein sagen, und die gefundenen Angebote."""
+    """Guenstige, mittlere und teure Angebote. Dazu, was die Modelle allein sagen, und die gefundenen Angebote."""
     z = np.column_stack([x, c(x).astype(np.float32)]); m = np.array([m.predict(z) for m in ms]); found = [o.cheap(a) for a in x]; top = np.array([[u[r - 1] if len(u) >= r else np.inf for u in found] for r in RANK])
     v = np.minimum(m, top); v[0] = np.minimum(v[0], v[1]); v[2] = np.maximum(v[2], v[1]); return v, m, found
+
+
+def sale(m, found):
+    """Der eine Preis, der auf der Karte steht: nahe am billigen Ende und nie ueber einem Angebot, das mindestens so gut ist."""
+    low = np.minimum(m[0], m[1]); return np.minimum(low + SALE * (m[1] - low), [u[0] if u else np.inf for u in found])
 
 
 def measure(x, y, f, fold):
     """Lernt aus der einen Haelfte und prueft an der anderen, mit einer eigenen Suche dort."""
     r = np.random.RandomState(3); pick = lambda i, n: i if len(i) <= n else r.choice(i, n, False)
     a = pick(np.flatnonzero(fold % 2 == 0), HALF); b = np.flatnonzero(fold % 2 == 1); t = pick(b, TESTS); b = np.concatenate([t, pick(np.setdiff1d(b, t), HALF - len(t))])
-    c, o, ms, _ = learn(x[a], y[a], f); (lo, v, hi), _, _ = three(c, o, ms, x[t]); p = y[t]
-    c = Curves(x[b], y[b], f); ok = ~Offers(x[b], y[b], c).fantasy(x[b], y[b]); o = Offers(x[b], y[b], Curves(x[b][ok], y[b][ok], f)); best = np.array([(o.cheap(x[i], 3, n) + [np.inf] * 3)[2] for n, i in enumerate(t)])
+    c, o, ms, _ = learn(x[a], y[a], f); (lo, v, hi), m, found = three(c, o, ms, x[t]); s = sale(m, found); p = y[t]
+    c = Curves(x[b], y[b], f); ok = ~Offers(x[b], y[b], c).fantasy(x[b], y[b]); o = Offers(x[b], y[b], Curves(x[b][ok], y[b][ok], f)); best = np.array([(o.cheap(x[i], 3, n) + [np.inf] * 3)[:3] for n, i in enumerate(t)]); first, best = best[:, 0], best[:, 2]
     ok = best > p + FANTASY; d = np.abs(v - p)[ok]; q = p[ok]; w = v[ok]; i, j = np.random.RandomState(5).randint(0, len(q), (2, 200000)); k = np.abs(q[i] - q[j]) >= np.log(5); hit = np.isfinite(best)
     if k.sum() < 200: return dict(n=len(y), pair5=0)  # fast nur Fantasiepreise, daraus laesst sich nichts lernen
-    return dict(n=len(y), trade=round(float(np.exp(np.median(np.abs(v - best)[hit]))), 2), typ=round(float(np.exp(np.median(d))), 2), near=round(float(np.mean(d < np.log(2))), 3), over=round(float(np.mean(v > best + np.log(1.25))), 3), pair5=round(float(np.mean((w[i] > w[j])[k] == (q[i] > q[j])[k])), 3), under=[round(float(np.mean(q < u[ok] - .01)), 2) for u in (lo, v, hi)])
+    return dict(n=len(y), trade=round(float(np.exp(np.median(np.abs(v - best)[hit]))), 2), typ=round(float(np.exp(np.median(d))), 2), near=round(float(np.mean(d < np.log(2))), 3), over=round(float(np.mean(v > best + np.log(1.25))), 3), pair5=round(float(np.mean((w[i] > w[j])[k] == (q[i] > q[j])[k])), 3), under=[round(float(np.mean(q < u[ok] - .01)), 2) for u in (lo, v, hi)],
+                sale=[round(float(np.mean(s[ok] < q - .01)), 3), round(float(np.mean(s > first + .05)), 3), round(float(np.mean(v > first + .05)), 3)])  # billiger als so viele aehnliche, trotzdem gab es etwas Gleichgutes billiger, dasselbe bei der Mitte
 
 
 def trees(m):
@@ -245,7 +252,7 @@ def main():
     if only: return
     w = lambda k: round(float(np.average([m['test'][k] for m in meta.values()], weights=[m['test']['n'] for m in meta.values()])), 3); part = np.round(coins / coins.sum(1, keepdims=True), 3)
     assert (np.abs(np.diff(part[:, :2], axis=0)).sum(1) < .95).all(), 'Waehrung wechselt zu schnell'  # sonst koennte ein teureres Item nach dem Umrechnen billiger sein
-    info = {'date': when, 'league': league, 'rate': rate, 'chaos': chaos, 'coins': {'from': COINS[0], 'ex': part[:, 0].tolist(), 'chaos': part[:, 1].tolist()}, 'count': sum(m['test']['n'] for m in meta.values()), 'size': at, 'seen': round(float(SEEN), 5), 'near': NEAR, 'rank': RANK, 'test': {k: w(k) for k in ('trade', 'typ', 'near', 'over', 'pair5', 'junk')}, 'weak': weak, 'source': 'StashSage, github.com/rheinze08/StashSage', 'slots': {s: meta[s] for s in SLOTS if s in meta}}
+    info = {'date': when, 'league': league, 'rate': rate, 'chaos': chaos, 'coins': {'from': COINS[0], 'ex': part[:, 0].tolist(), 'chaos': part[:, 1].tolist()}, 'count': sum(m['test']['n'] for m in meta.values()), 'size': at, 'seen': round(float(SEEN), 5), 'near': NEAR, 'rank': RANK, 'sale': SALE, 'test': {k: w(k) for k in ('trade', 'typ', 'near', 'over', 'pair5', 'junk')} | {'sale': [round(float(np.average([m['test']['sale'][i] for m in meta.values()], weights=[m['test']['n'] for m in meta.values()])), 3) for i in range(3)]}, 'weak': weak, 'source': 'StashSage, github.com/rheinze08/StashSage', 'slots': {s: meta[s] for s in SLOTS if s in meta}}
     json.dump(info, open(os.path.join(DATA, 'price.json'), 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     open(os.path.join(DATA, 'price.bin'), 'wb').write(b''.join(blob))
     json.dump(probes, open(os.path.join(HERE, '..', 'test', 'preis-proben.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=0)

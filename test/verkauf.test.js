@@ -24,38 +24,38 @@ test('Getippte Preise: Komma trennt, Waehrung waehlbar oder dahinter', () => {
   for (const x of ['', 'abc', '5 Birnen', '0', 'Stufe 5', '5 € 6', '9'.repeat(301)]) assert.deepEqual(sell.typed(x, 'ex'), [], x);
 });
 test('Vorschlag: wo mehrere Angebote beieinander liegen, nicht beim billigsten Lockpreis', () => {
-  const a = sell.suggest(ex(5, 5, 6, 6, 7, 8, 8, 10, 12, 15)); assert.equal(a.list, '6 Erhabene Sphären'); assert.equal(a.quick, '5 Erhabene Sphären'); assert.equal(a.wait, '8 Erhabene Sphären'); assert.deepEqual([a.count, a.skipped, a.unsure], [10, 0, null]);
-  const b = sell.suggest(ex(1, 20, 21, 22, 24, 25, 30, 30, 45, 900)); assert.equal(b.skipped, 1); assert.equal(b.list, '22 Erhabene Sphären'); assert.equal(b.quick, '20 Erhabene Sphären');
+  const a = sell.suggest(ex(5, 5, 6, 6, 7, 8, 8, 10, 12, 15)); assert.equal(a.list, '5 Erhabene Sphären', 'so viel wie das billigste, nicht wie die Mitte'); assert.deepEqual([a.count, a.skipped, a.unsure], [10, 0, null]);
+  const b = sell.suggest(ex(1, 20, 21, 22, 24, 25, 30, 30, 45, 900)); assert.equal(b.skipped, 1); assert.equal(b.list, '20 Erhabene Sphären');
   assert.equal(sell.suggest(ex(900, 30, 1, 25, 45, 21, 24, 22, 30, 20)).list, b.list, 'Reihenfolge ist egal');
-  const c = sell.suggest(ex(1, 1, 1, 1, 1, 1)); assert.deepEqual([c.list, c.quick], ['1 Erhabene Sphäre', null]);
+  const c = sell.suggest(ex(1, 1, 1, 1, 1, 1)); assert.equal(c.list, '1 Erhabene Sphäre', 'weniger geht nicht'); assert.deepEqual(Object.keys(a.parts), ['list'], 'ein einziger Preis');
 });
 test('Wenige oder weit gestreute Angebote werden als unsicher gezeigt', () => {
-  assert.equal(sell.suggest(ex(10)).unsure, 'few'); assert.equal(sell.suggest(ex(10)).list, '10 Erhabene Sphären'); assert.equal(sell.suggest(ex(10, 12, 13, 14)).unsure, 'few');
+  assert.equal(sell.suggest(ex(10)).unsure, 'few'); assert.equal(sell.suggest(ex(10)).list, '9 Erhabene Sphären'); assert.equal(sell.suggest(ex(10, 12, 13, 14)).unsure, 'few');
   assert.equal(sell.suggest(ex(5, 6, 40, 80, 200)).unsure, 'wide'); assert.equal(sell.suggest([]), null); assert.equal(sell.suggest(null), null);
 });
 test('Verschiedene Waehrungen: mit Kurs umgerechnet, ohne Kurs zaehlt die haeufigste', () => {
-  const mix = [...ex(280, 300, 310), ...div(1, 1, 1, 1.2, 2)], a = sell.suggest(mix, DATA); assert.equal(a.list, '1 Göttliche Sphäre'); assert.equal(a.count, 8); assert.equal(a.ignored, 0);
+  const mix = [...ex(280, 300, 310), ...div(1, 1, 1, 1.2, 2)], a = sell.suggest(mix, DATA); assert.equal(a.list, '270 Erhabene Sphären'); assert.equal(a.count, 8); assert.equal(a.ignored, 0);
   const b = sell.suggest(mix, null); assert.equal(b.list, '1 Göttliche Sphäre'); assert.deepEqual([b.count, b.ignored], [5, 3]);
-  assert.equal(sell.suggest(ex(440, 450, 450, 460, 470), DATA).list, '450 Erhabene Sphären', 'nicht auf 2 Göttliche gerundet'); assert.equal(sell.suggest(div(3, 3, 3, 4, 4), null).list, '3 Göttliche Sphären');
+  assert.equal(sell.suggest(ex(440, 450, 450, 460, 470), DATA).list, '405 Erhabene Sphären', 'nicht auf 1 Göttliche gerundet'); assert.equal(sell.suggest(div(3, 3, 3, 4, 4), null).list, '3 Göttliche Sphären');
   const low = sell.suggest(Array.from({ length: 6 }, () => ({ n: 1, cur: 'Regal Orb' })), DATA); assert.match(low.list, /^weniger als 1 /); assert.ok(sell.mixed(mix) && !sell.mixed(ex(1, 2)));
 });
 test('Zufaellige Listen: Preise bleiben geordnet und im Bereich der Angebote', () => {
   let z = 7; const rnd = () => (z = (z * 16807) % 2147483647) / 2147483647, val = s => +s.match(/\d[\d.]*/)[0].replace(/\./g, '');
   for (let i = 0; i < 3000; i++) {
     const n = 1 + Math.floor(rnd() * 40), l = Array.from({ length: n }, () => Math.max(1, Math.round(10 ** (rnd() * 3)))), r = sell.suggest(ex(...l)), p = val(r.list), s = [...l].sort((a, b) => a - b);
-    assert.ok(p >= s[0] * 0.99 && p <= s.at(-1), `${p} aus ${s}`); if (r.quick) assert.ok(val(r.quick) < p); if (r.wait) assert.ok(val(r.wait) > p && val(r.wait) <= p * 2);
+    assert.ok(p >= Math.max(1, Math.floor(s[0] * 0.89)) && p <= s.at(-1), `${p} aus ${s}`); assert.ok(s.filter(x => x < p * 0.99).length <= r.skipped, `${p}: billiger sind nur die Lockpreise, ${s}`);
     assert.ok(r.skipped < Math.max(1, Math.ceil(n / 3))); assert.equal(r.count, n);
   }
 });
 test('Auf der Karte steht der Preis in Chaossphaeren, dazu die Waehrung der anderen Angebote', () => {
   const card = new Function(require('fs').readFileSync(require('path').join(__dirname, '../app/ui/itemcard.js'), 'utf8') + '; return sellSec;')(), plain = h => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim(), R = { ex: DATA.ex, chaos: DATA.chaos };
   const show = (o, d = { ...DATA }, r = R) => plain(card({ ...sell.suggest(o, d), time: Date.now() }, r)), ch = (...n) => n.map(x => ({ n: x, cur: 'Chaos Orb' }));
-  assert.equal(show(div(2, 2, 2.2, 2.4, 2.5, 3, 3, 4, 5)), 'Stell es ein für Sicherheit hoch 60 Chaossphären 2 Göttliche Mit Geduld 90 9 Angebote.');
-  assert.equal(show(ex(5, 5, 6, 6, 7, 8, 8, 10, 12, 15)), 'Stell es ein für Sicherheit hoch unter 1 Chaossphäre 6 Erhabene Schnell weg 5 Erhabene Mit Geduld 8 Erhabene 10 Angebote.');
-  assert.equal(show(ex(8, 9, 9, 9, 12, 14, 16, 18)), 'Stell es ein für Sicherheit hoch unter 1 Chaossphäre 9 Erhabene Schnell weg 8 Erhabene Mit Geduld 1,1 Chaossphären 8 Angebote.');
-  assert.equal(show(ch(7, 7, 8, 8, 9)), 'Stell es ein für Sicherheit mittel 8 Chaossphären Schnell weg 7 Mit Geduld 10 5 Angebote.');
-  assert.equal(show(div(3, 3, 3, 4, 4), null), 'Stell es ein für Sicherheit mittel 3 Göttliche Sphären Mit Geduld 4. 5 Angebote.', 'ohne Kurs bleibt die Waehrung der Angebote');
-  assert.equal(show(div(3, 3, 3, 4, 4), DATA, null), 'Stell es ein für Sicherheit mittel 3 Göttliche Sphären Mit Geduld 4. 5 Angebote.');
+  assert.equal(show(div(2, 2, 2.2, 2.4, 2.5, 3, 3, 4, 5)), 'Stell es ein für 60 Chaossphären 2 Göttliche 9 Angebote.');
+  assert.equal(show(ex(5, 5, 6, 6, 7, 8, 8, 10, 12, 15)), 'Stell es ein für 5 Erhabene Sphären 10 Angebote.');
+  assert.equal(show(ex(8, 9, 9, 9, 12, 14, 16, 18)), 'Stell es ein für 8 Erhabene Sphären 8 Angebote.');
+  assert.equal(show(ch(7, 7, 8, 8, 9)), 'Stell es ein für 7 Chaossphären 5 Angebote.');
+  assert.equal(show(div(3, 3, 3, 4, 4), null), 'Stell es ein für 3 Göttliche Sphären 5 Angebote.', 'ohne Kurs bleibt die Waehrung der Angebote');
+  assert.equal(show(div(3, 3, 3, 4, 4), DATA, null), 'Stell es ein für 3 Göttliche Sphären 5 Angebote.'); assert.equal(show(ch(20, 24)), 'Stell es ein für 20 Chaossphären 2 Angebote. Das sind wenige, der Preis ist unsicher.'); assert.match(show(ch(5, 6, 40, 80, 200)), /Sie liegen weit auseinander, der Preis ist unsicher\.$/);
   for (const l of [ex(1), ex(1, 900), [...ex(280, 300, 310), ...div(1, 1, 1, 1.2, 2)], Array.from({ length: 6 }, () => ({ n: 1, cur: 'Regal Orb' }))]) for (const d of [DATA, null]) for (const r of [R, null, undefined]) { const h = card({ ...sell.suggest(l, d), time: Date.now() }, r); assert.doesNotMatch(h, /undefined|NaN|Infinity|null/); }
-  const p = sell.suggest(ex(450, 450, 450, 460, 470), DATA).parts; assert.equal(p.list.ex, 450); assert.equal(sell.suggest(div(3, 3, 3), null).parts.list.ex, null, 'ohne Kurs nicht umrechnen');
+  const p = sell.suggest(ex(450, 450, 450, 460, 470), DATA).parts; assert.equal(p.list.ex, 405); assert.equal(sell.suggest(div(3, 3, 3), null).parts.list.ex, null, 'ohne Kurs nicht umrechnen');
 });

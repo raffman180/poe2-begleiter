@@ -62,31 +62,32 @@ Speicherst du eine Waffe für beide Hände, verschwindet die zweite Waffe aus di
 Damit das stimmt, muss das Programm deine Ausrüstung kennen: Ziehst du etwas Neues an, drücke F6 darauf, wechsle auf „Vergleich“ oder „Mehr dazu“ und klick unten auf „Trage ich jetzt“ oder auf den Platz. Diese Knöpfe speichern, zum Vergleichen brauchst du sie nicht. Verklickt? „Rückgängig“ oder später „Trage ich nicht“ holt das alte Item zurück.
 
 ## Preise
-Alle Preise stehen in **Chaossphären**. Ist etwas weniger als eine wert, steht rechts daneben, wie viele Erhabene Sphären es sind, bei großen Beträgen, wie viele Göttliche. Vor dem Namen siehst du das Bild der Währung wie in deinem Inventar. Die Kurse kommen von poe.ninja.
+Preise stehen in **Chaossphären**. Ist etwas weniger als eine wert, steht der Preis in Erhabenen Sphären da. So kannst du die Zahl genau so beim Händler eingeben. Bei großen Beträgen steht rechts daneben, wie viele Göttliche es sind. Vor dem Namen siehst du das Bild der Währung wie in deinem Inventar. Die Kurse kommen von poe.ninja.
 
 **Für wie viel kannst du dein Item verkaufen?** Am schnellsten geht es mit F6, siehe „Preisschätzung“. Den genauen Preis von jetzt bekommst du so:
 1. Maus auf das Item, dann **F10**. Die Handelsseite geht mit fertiger Suche nach den Werten deines Items auf. Daneben steht eine Karte mit diesen Schritten.
 2. Warte, bis Angebote zu sehen sind. Klick auf eine leere Stelle der Seite, dann **Strg+A** und **Strg+C**.
-3. Unter „Stell es ein für“ steht groß dein Preis. Auf der Linie darunter steht links einer, wenn es schnell weg soll, und rechts einer, wenn du Geduld hast. „Sicherheit“ sagt, wie gut du dich darauf verlassen kannst. Prüfst du das Item später mit F6, steht der Preis wieder da, bis du das Programm beendest.
+3. Unter „Stell es ein für“ steht dein Preis. Prüfst du das Item später mit F6, steht der Preis wieder da, bis du das Programm beendest.
 
-So wird gerechnet: Es zählt, wo mehrere Angebote dicht beieinander anfangen. Einzelne auffällig billige zählen nicht, sehr teure ändern nichts. Verschiedene Währungen werden umgerechnet. Angebote sind Wünsche von Verkäufern, keine echten Verkäufe, deshalb bleibt es eine Schätzung. Bei weniger als fünf Angeboten ist die Sicherheit gering.
+So wird gerechnet: Es zählt, wo mehrere Angebote dicht beieinander anfangen. Du bekommst den Preis des ersten davon oder etwas weniger, denn gekauft wird zuerst das Billigste. Einzelne auffällig billige zählen nicht, sehr teure ändern nichts. Verschiedene Währungen werden umgerechnet. Angebote sind Wünsche von Verkäufern, keine echten Verkäufe, deshalb bleibt es eine Schätzung. Bei weniger als fünf Angeboten steht dabei, dass der Preis unsicher ist.
 
 Klappt das Kopieren nicht, oder nutzt du lieber die Preisprüfung im Spiel? Öffne unter „Items bewerten“ das Item und tipp die Preise der billigsten Angebote ein, zum Beispiel „5, 6, 8“. Öffnest du die Handelsseite im Browser, kopierst du dort und drückst danach F6.
 
-**Preisschätzung für seltene Items:** Nach F6 steht der geschätzte Preis sofort oben auf der Karte. Du musst nichts einrichten, brauchst kein Konto, und nichts wird verschickt.
+**Preisschätzung für seltene Items:** Nach F6 steht sofort oben auf der Karte, für wie viel du das Item einstellen kannst. Du musst nichts einrichten, brauchst kein Konto, und nichts wird verschickt.
 
-- **Geschätzter Wert** (große Zahl): Dafür kannst du es einstellen. Teurer als das drittbilligste Angebot, das mindestens so gut ist, wird er nie.
-- **Schnell weg:** Etwa zwei von zehn ähnlichen Angeboten sind billiger. Nimm das, wenn du es heute loswerden willst.
-- **Mit Geduld:** Etwa sieben von zehn ähnlichen Angeboten sind billiger. Kann klappen, dauert aber.
+- **Stell es ein für** (große Zahl): Ein einziger Preis, und zwar einer, zu dem es verkauft werden soll. Etwa drei von vier ähnlichen Angeboten sind teurer. Er liegt nie über einem gespeicherten Angebot, das mindestens so gut ist.
+- **Der Preis ist unsicher:** Steht das dabei, gab es kaum gleich gute Items, oder sie wurden sehr verschieden teuer angeboten. Dann lohnt sich F10.
+- **Verkaufen lohnt sich kaum:** Gleich gute gibt es schon für 1 Erhabene Sphäre, weniger kann man kaum verlangen.
 - **Goldene Zahl, zum Beispiel ×3:** So viel macht dieser Wert aus. Ohne ihn wäre das Item nur ein Drittel wert.
-- **Gleich gute oder bessere gab es am …:** So viel hat das billigste Angebot gekostet, das in allem Wichtigen mindestens so gut war.
+- **Gleich gute oder bessere gab es am …:** So viel hat das billigste Angebot gekostet, das in allem Wichtigen mindestens so gut war. Kostete es deutlich mehr als dein Preis, steht da, dass du der Billigste gewesen wärst.
 - **Stark zum Tragen, aber …:** Note und Preis sind zwei verschiedene Dinge. Die Note vergleicht mit dem, was auf dieser Stufe fallen kann. Der Preis richtet sich danach, was andere gerade verkaufen. Gibt es viele gleich gute, ist auch ein starkes Item billig.
-- **Eingestellt für …:** Liegt das Item schon beim Händler, steht hier der verlangte Preis und wie viele mindestens so gute Angebote billiger waren.
-- **Sicherheit:** Bei „mittel“ lag die Schätzung im Test typisch um das Doppelte neben dem, was ein einzelner Verkäufer verlangte, bei „gering“ um das Dreifache. Dann lohnt sich F10.
+- **Eingestellt für …:** Liegt das Item schon beim Händler, steht hier der verlangte Preis und ob er passt, günstig oder zu teuer ist.
+
+Nach einem Tag nicht verkauft? Geh 10 bis 20 % runter. Der Preis kommt aus Angeboten, nicht aus echten Verkäufen, und gespeichert sind die vom 30. Dezember.
 
 So wird gerechnet: Grundlage sind rund 785.000 echte Angebote vom 29. und 30. Dezember 2026 (Liga Conquerors of Wraeclast). Etwa zwei von drei davon sind Fantasiepreise: Für weniger Geld gab es mindestens drei bessere Items. Die zählen nicht mit. Aus dem Rest hat der Begleiter gelernt, was welcher Wert kostet, und er sucht bei jedem Item nach, was gleich gute gekostet haben. Hat ein Verkäufer Chaossphären verlangt, bleibt es bei diesem Betrag, auch wenn sich die Kurse ändern.
 
-Geprüft wurde an Angeboten, die er nicht kannte. Typische Abweichung von dem, was eine Suche dort ergab: das 1,8-Fache, in Version 1.16 war es noch das 4,9-Fache. Deutlich zu hoch lag er bei 12 von 100 Items, vorher bei 55. Von zwei Items, bei denen eines mindestens fünfmal so teuer ist, erkennt er das teurere in etwa 91 von 100 Fällen.
+Geprüft wurde an Angeboten, die er nicht kannte. Bei 15 von 100 Items gab es schon etwas mindestens Gleichgutes, das billiger war. Bis Version 1.22 stand auf der Karte die Mitte aller Angebote, da waren es 32 von 100. Von zwei Items, bei denen eines mindestens fünfmal so teuer ist, erkennt er das teurere in etwa 91 von 100 Fällen.
 
 Perfekt ist das nicht: Verkäufer verlangen für fast gleiche Items sehr Verschiedenes, und die Preise ändern sich im Lauf der Liga. Prüf teure Items vor dem Verkaufen mit F10. Hast du selbst Angebote kopiert, zeigt die Karte deren Preis, der ist genauer. Bei Juwelen ist die Schätzung am unsichersten.
 

@@ -37,7 +37,7 @@ test('Text ist verstaendlich', () => {
   const d = slim(CUR, 'exchange'), t = (n, c = 1) => plain(text(P.answer({ list: 'exchange', name: n, count: c }, d)));
   assert.equal(t('Exalted Orb', 3), 'Preis pro Stück unter 1 Chaossphäre Für 1 Chaossphäre bekommst du etwa 20 Stück.'); assert.equal(t('Divine Orb'), 'Preis 15 Chaossphären 300 Erhabene');
   assert.equal(t('Exalted Orb', 200), 'Preis pro Stück unter 1 Chaossphäre Für 1 Chaossphäre bekommst du etwa 20 Stück. Alle 200 zusammen: etwa 10 Chaossphären.');
-  assert.equal(t('Orb of Transmutation', 2), 'Preis pro Stück unter 1 Chaossphäre unter 1 Erhabene Für 1 Chaossphäre bekommst du etwa 167 Stück. Alle 2 zusammen: weniger als 1 Erhabene Sphäre. Wird kaum gehandelt, der Preis ist unsicher.');
+  assert.equal(t('Orb of Transmutation', 2), 'Preis pro Stück unter 1 Erhabene Sphäre Für 1 Chaossphäre bekommst du etwa 167 Stück. Alle 2 zusammen: weniger als 1 Erhabene Sphäre. Wird kaum gehandelt, der Preis ist unsicher.');
   assert.match(plain(text(P.answer(ask(belt()), slim(UNI, 'stash')))), /^Preis 750 Chaossphären 50 Göttliche Mit guten Werten/);
   assert.equal(plain(text({ ...P.answer({ list: 'exchange', name: 'Divine Orb', count: 1 }, d), chaos: null })), 'Preis etwa 1 Göttliche Sphäre', 'ohne Kurs fuer Chaossphaeren');
   for (const s of ['load', 'none', 'net', 'league']) assert.ok(!/undefined|NaN/.test(text({ state: s, league: 'A<img>' })) && !/<img>/.test(text({ state: s, league: 'A<img>' }))); assert.equal(text(undefined), '');

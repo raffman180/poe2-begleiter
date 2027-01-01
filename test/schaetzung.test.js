@@ -19,6 +19,10 @@ test('Gemessene Genauigkeit an Angeboten, die das Modell nie gesehen hat', () =>
   const t = info.test; assert.ok(t.trade < 2.2 && t.typ < 3 && t.near > 0.36 && t.over < 0.17 && t.pair5 > 0.88, JSON.stringify(t)); // 1.16 mit demselben Massstab: trade 4.9, typ 3.5, near 0.30, over 0.55
   for (const [k, s] of Object.entries(info.slots)) { assert.ok(s.test.pair5 >= 0.7 && s.test.over < 0.45, `${k} ${JSON.stringify(s.test)}`); assert.ok(s.f.length < 254 && s.m.length === 3); assert.ok(s.o.n <= s.o.of && s.o.n > 100, k); }
 });
+test('Ein Preis, der verkauft: nahe am billigen Ende, nie ueber einem mindestens gleich guten', () => {
+  const [under, above, mid] = info.test.sale; assert.ok(under > 0.7, `${under} der aehnlichen Angebote sind teurer`); assert.ok(above < 0.18 && above < 0.55 * mid, `Gleichgutes war billiger: ${above}, bei der Mitte ${mid}`);
+  for (const { slot, x } of probes) for (const k of [1, 0.9, 1.3]) { const S = E.block(slot), v = E.vector(S, new Map(Object.entries(x).filter(([f]) => f[0] !== '~'))), R = E.rates(), p = E.prices(S, v, { ex: R.ex * k, chaos: R.chaos / k }); assert.ok(p.sale <= p.out[1] + 1e-9 && p.sale <= (p.found[0] ?? Infinity) + 1e-9 && p.sale > -8, slot); }
+});
 test('Eingebaute Suche: gefunden wird nur, was in allem Wichtigen mindestens so gut ist, das billigste zuerst', () => {
   for (const { slot, x } of probes) {
     const S = E.block(slot), v = E.vector(S, new Map(Object.entries(x).filter(([k]) => k[0] !== '~'))), got = E.cheap(S, v), all = E.cheap(S, v, Infinity); assert.deepEqual(got, all.slice(0, 10)); assert.ok(got.every((p, i) => !i || p >= got[i - 1]), slot);
@@ -43,7 +47,7 @@ test('Werte vom Item landen richtig im Modell', () => {
   for (const k of ['realDagger', 'goodTrap', 'unusableTrap', 'realBow', 'englishBow', 'boots', 'ringAdvanced']) {
     const a = I.parse(S[k]); if (!E.slot(a)) { console.log('  keine Tabelle:', k, a.cls, a.rarity); continue; } const r = val(a); if (r.lost.length) console.log('  nicht eingerechnet', k, r.lost);
     if (a.dps && !a.mods.some(m => m.type === 'rune') && !a.props.quality) assert.ok(Math.abs(r.o.dps_total - a.dps.total) < 0.02, k); if (a.props.crit) assert.equal(r.o.crit_chance, a.props.crit);
-    const g = E.guess(a); assert.ok(g.lo > 0 && g.lo <= g.div && g.div <= g.hi && g.hi < 5000, k); assert.ok(g.makes.length <= 4 && g.better.length <= 3);
+    const g = E.guess(a); assert.ok(g.div > 0 && g.div < 5000 && g.div <= (g.better[0] ?? Infinity) + 1e-9, k); assert.ok(g.makes.length <= 4 && g.better.length <= 3);
   }
 });
 test('Qualitaet und Runen aendern die Schaetzung nicht', () => {
@@ -68,7 +72,7 @@ test('Fast alle Werte, die auf seltenen Items wuerfeln, kennt das Modell', () =>
 const make = (cls, b, lines, props = '') => core.checkItem(`Item Class: ${cls}\nRarity: Rare\nX\n${b.n}\n--------\n${props ? `${props}\n--------\n` : ''}Item Level: 82\n--------\n${lines.join('\n')}`), best = c => I.bases.filter(b => b.c === c && !/not_for_sale/.test(b.t)).sort((a, b) => b.l - a.l)[0];
 test('Schwache Items sind fast nichts wert, starke viel', () => {
   const ring = I.bases.find(b => b.n === 'Ruby Ring') || best('Ring'), low = make('Rings', ring, ['+5 to Strength', '10% increased Light Radius']).est, good = make('Rings', ring, ['+120 to maximum Life', '+40% to Fire Resistance', '+40% to Cold Resistance', '+40% to Lightning Resistance', '40% increased Rarity of Items found', '+150 to maximum Mana']).est;
-  assert.ok(low.div * low.rates.ex < 5, `schwacher Ring ${low.div * low.rates.ex} ex`); assert.equal(low.better.length, 3, 'bessere gibt es genug'); assert.ok(good.div > 1, `starker Ring ${good.div} div`); assert.ok(good.lo < good.div && good.div < good.hi); assert.ok(good.makes.length > 0);
+  assert.ok(low.div * low.rates.ex < 5, `schwacher Ring ${low.div * low.rates.ex} ex`); assert.equal(low.better.length, 3, 'bessere gibt es genug'); assert.ok(good.div > 1, `starker Ring ${good.div} div`); assert.ok(good.makes.length > 0);
   const bow = core.checkItem(S.realBow).est; assert.ok(bow.div * bow.rates.ex < 5, `Bogen mit 59 Schaden pro Sekunde: ${bow.div * bow.rates.ex} ex`);
 });
 test('Was den Preis macht: die richtigen Zeilen, das staerkste zuerst', () => {
@@ -90,8 +94,8 @@ test('Was es nicht gibt, wird nicht geschaetzt', () => {
   const old = core.estimator; core.estimator = new Estimator('Z:/gibt/es/nicht'); assert.deepEqual(core.checkItem(S.goodTrap).est, { none: 'data' }); assert.ok(core.checkItem(S.goodTrap).ok, 'ohne Datei geht der Rest weiter'); core.estimator = old;
 });
 test('Neben jedem Preis steht das Bild der richtigen Waehrung', () => {
-  const { pics, estText } = ui('pics, estText'), img = h => [...h.matchAll(/<img class="coin" src="\.\.\/data\/(\w+)\.webp"/g)].map(m => m[1]), ok = { div: 4, lo: 1, hi: 11, better: [], makes: [], wide: false, lost: [], date: new Date().toISOString().slice(0, 10), league: 'A', rates: { ex: 400, chaos: 20 } };
-  assert.deepEqual(img(estText(ok)), ['chaos', 'div']); assert.deepEqual(img(estText({ ...ok, div: 0.02, lo: 0.01, hi: 0.03 })), ['chaos', 'ex']); assert.deepEqual(img(estText({ ...ok, div: 0.5, lo: 0.2, hi: 0.9 })), ['chaos']); assert.equal(pics('<svg></svg>'), '<svg></svg>'); assert.deepEqual(img(pics('3 Königliche')), []);
+  const { pics, estText } = ui('pics, estText'), img = h => [...h.matchAll(/<img class="coin" src="\.\.\/data\/(\w+)\.webp"/g)].map(m => m[1]), ok = { div: 4, better: [], makes: [], wide: false, lost: [], date: new Date().toISOString().slice(0, 10), league: 'A', rates: { ex: 400, chaos: 20 } };
+  assert.deepEqual(img(estText(ok)), ['chaos', 'div']); assert.deepEqual(img(estText({ ...ok, div: 0.02 })), ['ex']); assert.deepEqual(img(estText({ ...ok, div: 0.5 })), ['chaos']); assert.equal(pics('<svg></svg>'), '<svg></svg>'); assert.deepEqual(img(pics('3 Königliche')), []);
   for (const k of ['chaos', 'ex', 'div']) { const f = path.join(__dirname, `../app/data/${k}.webp`); if (!fs.existsSync(f)) continue; const b = fs.readFileSync(f); // auf GitHub fehlen die Bilder
     assert.equal(b.toString('latin1', 0, 4) + b.toString('latin1', 8, 12), 'RIFFWEBP', k); assert.ok(b.length < 20000, k); }
 });
@@ -99,21 +103,22 @@ test('Schnell genug fuer die Taste', () => {
   const it = I.parse(S.goodTrap); E.guess(it); const t = process.hrtime.bigint(); for (let i = 0; i < 200; i++) E.guess(it); const ms = Number(process.hrtime.bigint() - t) / 2e8; assert.ok(ms < 3, `${ms} ms`);
 });
 const ui = names => new Function(fs.readFileSync(path.join(__dirname, '../app/ui/itemcard.js'), 'utf8') + `; return { ${names} };`)(), plain = h => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-test('Karte: Schaetzung in Chaossphaeren und einfachen Worten', () => {
+test('Karte: ein einziger Preis, in einer Waehrung, die man eingeben kann, und einfache Worte', () => {
   const { estText } = ui('estText'), text = x => plain(estText(x)), d = new Date(Date.now() - 864e5), day = d.toLocaleDateString('de-DE', { day: 'numeric', month: 'long', timeZone: 'UTC' });
-  const ok = { div: 0.5, lo: 0.2, hi: 0.9, better: [0.3, 0.5, 0.5], makes: [], wide: false, lost: [], date: d.toISOString().slice(0, 10), league: 'A', rates: { ex: 400, chaos: 20 } };
-  assert.equal(text(ok), `Geschätzter Wert Sicherheit mittel 10 Chaossphären Schnell weg 4 Mit Geduld 20 Gleich gute oder bessere gab es am ${day} schon für 6 Chaossphären.`);
-  assert.equal(text({ ...ok, div: 4, lo: 1, hi: 11, better: [], wide: true }), `Geschätzter Wert Sicherheit gering 80 Chaossphären 4 Göttliche Schnell weg 20 Mit Geduld 200 Am ${day} war kein Angebot so gut.`);
-  const low = { ...ok, div: 0.02, lo: 0.0025, hi: 0.03, better: [0.0125, 0.02, 0.02] }; assert.equal(text(low), `Geschätzter Wert Sicherheit mittel unter 1 Chaossphäre 8 Erhabene Gleich gute oder bessere gab es am ${day} schon für 5 Erhabene Sphären.`, 'billig: auch hier steht, woran man es sieht');
+  const ok = { div: 0.5, better: [0.5, 0.6, 0.6], makes: [], wide: false, lost: [], date: d.toISOString().slice(0, 10), league: 'A', rates: { ex: 400, chaos: 20 } };
+  assert.equal(text(ok), `Stell es ein für geschätzt 10 Chaossphären Gleich gute oder bessere gab es am ${day} schon für 10 Chaossphären.`);
+  assert.equal(text({ ...ok, div: 4, better: [], wide: true }), `Stell es ein für geschätzt 80 Chaossphären 4 Göttliche Am ${day} war kein Angebot so gut, der Preis ist unsicher.`);
+  const low = { ...ok, div: 0.0125, better: [0.0125, 0.02, 0.02] }; assert.equal(text(low), `Stell es ein für geschätzt 5 Erhabene Sphären Gleich gute oder bessere gab es am ${day} schon für 5 Erhabene Sphären.`, 'billig: auch hier steht, woran man es sieht');
+  const least = { ...ok, div: 0.0025, better: [0.0025, 0.0025, 0.0025] }; assert.equal(text(least), `Stell es ein für geschätzt 1 Erhabene Sphäre Verkaufen lohnt sich kaum. Gleich gute oder bessere gab es am ${day} schon für 1 Erhabene Sphäre.`); assert.match(text({ ...least, div: 0.0001 }), /geschätzt 1 Erhabene Sphäre/, 'weniger kann man nicht verlangen');
+  for (const x of [ok, low, least]) assert.doesNotMatch(text({ ...x, wide: true }), /Schnell weg|Geduld|Sicherheit|unter 1/); assert.match(text({ ...ok, wide: true }), /Solche Items werden sehr verschieden teuer angeboten, der Preis ist unsicher\.$/);
   for (const g of ['S', 'A']) assert.match(plain(estText(low, g)), new RegExp(`Stark zum Tragen, aber am ${day} gab es gleich gute oder bessere schon für 5 Erhabene Sphären\\.$`), 'gute Note und kleiner Preis sind kein Widerspruch'); assert.doesNotMatch(plain(estText(low, 'B')) + plain(estText(ok, 'S')), /Stark zum Tragen/);
-  const ask = (n, unit, div, below, e = low) => text({ ...e, asked: { n, unit, div, below } }).match(/Eingestellt für .*$/)[0]; assert.equal(ask(1, 'chaos', 0.05, 39), 'Eingestellt für 1 Chaossphäre: 39 mindestens so gute waren billiger.'); assert.equal(ask(1, 'chaos', 0.05, 1), 'Eingestellt für 1 Chaossphäre: 1 mindestens so gutes war billiger.'); assert.equal(ask(1, 'chaos', 0.05, 0), 'Eingestellt für 1 Chaossphäre: mehr als geschätzt.');
-  assert.equal(ask(8, 'ex', 0.02, 3), 'Eingestellt für 8 Erhabene Sphären: passt zur Schätzung.'); assert.equal(ask(2, 'chaos', 0.1, 0, ok), 'Eingestellt für 2 Chaossphären: weniger als geschätzt.');
-  assert.match(text({ ...ok, div: 0.02, lo: 0.001, hi: 0.1 }), /^Geschätzter Wert Sicherheit mittel unter 1 Chaossphäre 8 Erhabene Mit Geduld 2 Chaossphären Gleich gute oder bessere gab es/); assert.match(text({ ...ok, div: 0.05, lo: 0.04, hi: 0.06 }), /^Geschätzter Wert Sicherheit mittel 1 Chaossphäre Gleich/, 'gleiche Zahlen stehen nicht dreimal da');
-  assert.match(text({ ...ok, better: [0.7, 0.8, 0.9] }), /erst für 14 Chaossphären/); assert.match(text({ ...ok, better: [0.7] }), new RegExp(`Nur ein Angebot vom ${day} war so gut`)); assert.match(text({ ...ok, better: [0.7, 0.8] }), /Nur 2 Angebote vom .* waren so gut/);
-  assert.match(text({ ...ok, date: '2025-01-05' }), /Sicherheit gering .* am 5\. Januar schon für .* Die Angebote sind vom 5\. Januar und schon alt\./); assert.match(text({ ...ok, other: true, lost: ['a', 'b', 'c'] }), /Sicherheit gering .* Die Preise sind aus der Liga A\. .* Nicht eingerechnet: a; b und mehr\.$/); assert.doesNotMatch(estText({ ...ok, lost: ['<img>'], league: '<img>', other: true }), /<img>/);
+  const ask = (n, unit, div, below, e = low) => text({ ...e, asked: { n, unit, div, below } }).match(/Eingestellt für .*$/)[0]; assert.equal(ask(1, 'chaos', 0.05, 39), 'Eingestellt für 1 Chaossphäre: zu teuer, 39 mindestens so gute waren billiger.'); assert.equal(ask(1, 'chaos', 0.05, 1), 'Eingestellt für 1 Chaossphäre: zu teuer, 1 mindestens so gutes war billiger.'); assert.equal(ask(1, 'chaos', 0.05, 0), 'Eingestellt für 1 Chaossphäre: wahrscheinlich zu teuer.');
+  assert.equal(ask(6, 'ex', 0.015, 3), 'Eingestellt für 6 Erhabene Sphären: passt.'); assert.equal(ask(2, 'chaos', 0.1, 0, ok), 'Eingestellt für 2 Chaossphären: günstig.');
+  assert.match(text({ ...ok, better: [0.7, 0.8, 0.9] }), new RegExp(`Am ${day} wärst du damit der Billigste gewesen: Gleich gute oder bessere kosteten mindestens 14 Chaossphären\\.$`)); assert.match(text({ ...ok, better: [0.7] }), new RegExp(`Nur ein Angebot vom ${day} war so gut, der Preis ist unsicher\\.$`)); assert.match(text({ ...ok, better: [0.7, 0.8] }), /Nur 2 Angebote vom .* waren so gut, der/);
+  assert.match(text({ ...ok, date: '2025-01-05' }), / am 5\. Januar schon für .* Die Angebote sind vom 5\. Januar und schon alt\./); assert.match(text({ ...ok, other: true, lost: ['a', 'b', 'c'] }), / Die Preise sind aus der Liga A\. .* Nicht eingerechnet: a; b und mehr\.$/); assert.doesNotMatch(estText({ ...ok, lost: ['<img>'], league: '<img>', other: true }), /<img>/);
 });
 test('Schon eingestellt: zaehlt, wie viele mindestens so gute billiger waren', () => {
-  const g = (t, R) => E.guess(I.parse(S.shopSword.replace('~b/o 1 chaos', t)), R), one = g('~b/o 1 chaos'), R = E.rates(); assert.ok(Math.abs(one.asked.div - 1 / R.chaos) < 1e-9); assert.ok(one.asked.below >= 3 && one.asked.div > one.hi, JSON.stringify(one));
+  const g = (t, R) => E.guess(I.parse(S.shopSword.replace('~b/o 1 chaos', t)), R), one = g('~b/o 1 chaos'), R = E.rates(); assert.ok(Math.abs(one.asked.div - 1 / R.chaos) < 1e-9); assert.ok(one.asked.below >= 3 && one.asked.div > one.div * 5, JSON.stringify(one));
   const n = ['~b/o 1 exalted', '~b/o 10 exalted', '~b/o 1 chaos', '~b/o 1 divine'].map(t => g(t).asked.below); assert.deepEqual(n, [...n].sort((a, b) => a - b), 'teurer eingestellt, mehr billigere'); assert.equal(E.guess(I.parse(S.goodTrap)).asked, null); assert.deepEqual(g('~b/o 1 chaos').lost, []);
   const t = process.hrtime.bigint(), it = I.parse(S.shopSword); for (let i = 0; i < 100; i++) E.guess(it); const ms = Number(process.hrtime.bigint() - t) / 1e8; assert.ok(ms < 8, `${ms} ms`);
 });
@@ -135,6 +140,6 @@ test('Zahlen wie auf dem Markt: glatt geschaetzt, genau bei echten Preisen', () 
 });
 test('Ganze Karte: Preis steht ganz oben, die Werte, die ihn machen, sind golden', () => {
   const { itemCard } = ui('itemCard'), ring = make('Rings', I.bases.find(b => b.n === 'Ruby Ring'), ['+118 to maximum Life', '+41% to Cold Resistance', '+38% to Lightning Resistance', '10% increased Light Radius']), h = itemCard({ ...ring, keys: { live: 'F10' } }), low = itemCard(core.checkItem(S.boots));
-  assert.ok(h.indexOf('Geschätzter Wert') > 0 && h.indexOf('Geschätzter Wert') < h.indexOf('class="sec mods') && h.indexOf('class="sec mods') < h.indexOf('Angebote suchen')); assert.match(h, /class="mod pay"[^>]*><span><b>\+118<\/b> to maximum Life<\/span><em class="by" title="Macht das Item etwa [\d,]+-mal so teuer">×[\d,]+<\/em>/); assert.match(plain(h), /×2 heißt: Dieser Wert macht das Item 2-mal so teuer/); assert.doesNotMatch(h, /pay[^>]*>(?:<i[^>]*><\/i>)?<span><b>10%<\/b> increased Light/);
-  assert.match(plain(low), /unter 1 Chaossphäre/); assert.doesNotMatch(low, /class="mod pay"|heißt:/, 'Billiges Item: nichts wird hervorgehoben'); for (const x of [h, low]) assert.doesNotMatch(x, /undefined|NaN|Infinity/);
+  assert.ok(h.indexOf('Stell es ein für') > 0 && h.indexOf('Stell es ein für') < h.indexOf('class="sec mods') && h.indexOf('class="sec mods') < h.indexOf('Angebote suchen')); assert.match(h, /class="mod pay"[^>]*><span><b>\+118<\/b> to maximum Life<\/span><em class="by" title="Macht das Item etwa [\d,]+-mal so teuer">×[\d,]+<\/em>/); assert.match(plain(h), /×2 heißt: Dieser Wert macht das Item 2-mal so teuer/); assert.doesNotMatch(h, /pay[^>]*>(?:<i[^>]*><\/i>)?<span><b>10%<\/b> increased Light/);
+  assert.match(plain(low), /\d Erhabene Sphäre/); assert.doesNotMatch(low, /class="mod pay"|heißt:/, 'Billiges Item: nichts wird hervorgehoben'); for (const x of [h, low]) assert.doesNotMatch(x, /undefined|NaN|Infinity/);
 });

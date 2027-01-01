@@ -6,6 +6,9 @@
  * Item in dieselben Zahlen zerlegt, dann passiert zweierlei: Die gelernten Baeume sagen, was solche Items kosten. Und die
  * Suche sieht in den gespeicherten Angeboten nach, was die billigsten kosten, die in allem Wichtigen mindestens so gut sind.
  * Teurer als die ist kein Item wert, denn jeder Kaeufer naehme zuerst das andere. Alles in Goettlichen Sphaeren.
+ *
+ * Heraus kommt ein einziger Preis, naemlich einer, zu dem es auch verkauft wird. Angebote sind Wuensche, und wer die Mitte davon
+ * verlangt, bleibt oft darauf sitzen. Deshalb liegt er nahe am billigen Ende und nie ueber einem, das mindestens so gut ist.
  */
 const fs = require('fs'), path = require('path');
 
@@ -17,7 +20,7 @@ const HIT = /^(?:#% increased (?:attack speed|physical damage)|#% to critical hi
 const PAIR = [/\bto (strength|dexterity|intelligence) and (strength|dexterity|intelligence)\b/i, /\bto (fire|cold|lightning|chaos) and (fire|cold|lightning|chaos) resistances?\b/i];
 const DMG = ['physical', 'fire', 'cold', 'lightning', 'chaos'], NORM = ['ar_norm', 'ev_norm', 'es_norm'], ALL = /^(?:#% to all elemental resistances|# to all attributes)$/;
 const ELE = /^#% to (?:fire resistance|cold resistance|lightning resistance|all elemental resistances)$/, ATTR = /^# to (?:strength|dexterity|intelligence|all attributes)$/;
-const WIDE = 5; // liegen schneller und geduldiger Preis weiter auseinander, traf die Schaetzung in den Tests deutlich seltener
+const WIDE = 5; // liegen guenstige und teure Angebote weiter auseinander, traf die Schaetzung in den Tests deutlich seltener
 const MAKES = Math.log(1.3); // ab so viel Aufpreis heisst es: Dieser Wert macht den Preis
 // Qualitaet auf Ringen und Amuletten verstaerkt nur eine Art Werte. Verglichen wird ohne sie.
 const TYPED = [[/leben|life/i, / life|as life/], [/mana/i, / mana|as mana/], [/verteid|defen[cs]e/i, /armour|evasion|energy shield/], [/attribut/i, /to (?:all attributes|dexterity|intelligence|strength)$/], [/feuer|fire/i, /fire|all (?:maximum )?elemental/], [/kälte|cold/i, /cold|all (?:maximum )?elemental/],
@@ -150,20 +153,24 @@ class Estimator {
     };
   }
 
-  /** Die drei Preise als Logarithmus: schnell weg, Wert, mit Geduld. Dazu die zehn billigsten gefundenen Angebote. R: Kurse von heute. */
+  /**
+   * Alles als Logarithmus. sale: der Preis zum Einstellen. out: guenstige, mittlere und teure Angebote fuer solche Items, daran sieht man, wie
+   * weit sie auseinanderliegen. found: die zehn billigsten, die mindestens so gut sind. R: Kurse von heute.
+   */
   prices(S, x, R = this.rates()) {
-    const t = this.today(R), found = this.cheap(S, x, 40).map(t.offer).sort((a, b) => a - b).slice(0, 10), [a, v, b] = S.tree.map((m, i) => Math.min(t.model(this.run(m, x)), found[this.info.rank[i] - 1] ?? Infinity)); return { out: [Math.min(a, v), v, Math.max(b, v)], found };
+    const t = this.today(R), found = this.cheap(S, x, 40).map(t.offer).sort((a, b) => a - b).slice(0, 10), m = S.tree.map(T => t.model(this.run(T, x))), [a, v, b] = m.map((p, i) => Math.min(p, found[this.info.rank[i] - 1] ?? Infinity)), low = Math.min(m[0], m[1]);
+    return { sale: Math.min(low + this.info.sale * (m[1] - low), found[0] ?? Infinity), out: [Math.min(a, v), v, Math.max(b, v)], found };
   }
 
   /**
-   * null, wenn es fuer das Item keine Daten gibt, sonst { div, lo, hi, better, asked, wide, makes, lost, date, league, rates }.
-   * R: Kurse von heute { ex, chaos }, ohne Angabe die vom Sammeltag. div ist der geschaetzte Wert, lo der Preis zum schnellen Verkaufen, hi der mit Geduld. better: so viel kosteten die drei
-   * billigsten Angebote, die mindestens so gut sind. asked: der Preis, fuer den das Item schon eingestellt ist, und wie viele mindestens so gute billiger waren. makes: die Zeilen vom Item, die den Preis machen.
+   * null, wenn es fuer das Item keine Daten gibt, sonst { div, better, asked, wide, makes, lost, date, league, rates }.
+   * R: Kurse von heute { ex, chaos }, ohne Angabe die vom Sammeltag. div ist der Preis zum Einstellen. wide: Solche Items werden sehr verschieden teuer angeboten, der Preis ist unsicher.
+   * better: so viel kosteten die drei billigsten Angebote, die mindestens so gut sind. asked: der Preis, fuer den das Item schon eingestellt ist, und wie viele mindestens so gute billiger waren. makes: die Zeilen vom Item, die den Preis machen.
    */
   guess(it, R = this.rates()) {
     const key = this.slot(it); if (!key) return null;
-    const S = this.block(key), { x, lost, from } = this.features(it, key), { out, found } = this.prices(S, x, R), [lo, div, hi] = out.map(Math.exp), { date, league } = this.info;
-    return { div, lo, hi, better: found.slice(0, 3).map(Math.exp), asked: this.asked(it, S, x, R), wide: S.test.near < 0.3 || hi / lo >= WIDE, makes: this.makes(it, S, x, from), lost, date, league, rates: R };
+    const S = this.block(key), { x, lost, from } = this.features(it, key), { sale, out, found } = this.prices(S, x, R), { date, league } = this.info;
+    return { div: Math.exp(sale), better: found.slice(0, 3).map(Math.exp), asked: this.asked(it, S, x, R), wide: S.test.near < 0.3 || Math.exp(out[2] - out[0]) >= WIDE, makes: this.makes(it, S, x, from), lost, date, league, rates: R };
   }
 
   asked({ asked: a }, S, x, R) {

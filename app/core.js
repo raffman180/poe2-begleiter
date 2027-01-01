@@ -388,8 +388,20 @@ class Core {
     if (it.flags.unid || !all) return {};
     const o = old && this.items.general(old, level, this.stock), base = { grade: all.grade, score: all.score };
     if (o && old.cls !== it.cls && it.slot === 'weapon') return { ...base, verdict: this.items.otherKind(it, old, level) };
-    const x = o && this.items.compare(it, old, this.styles(it, c), level, this.me(c, slot, null, level)), other = o && !x;
-    return { ...base, verdict: other ? this.items.otherKind(it, old, level) : this.items.advice(it, all.score, level, x), ...(x ? { compare: { ...x, old: { name: old.name, score: o.score, grade: o.grade } } } : {}) };
+    let x = o && this.items.compare(it, old, this.styles(it, c), level, this.me(c, slot, null, level)), other = o && !x;
+    const weak = x && it.slot !== 'weapon' && this.weaker(it, old, x, c, slot, level); if (weak) x = { ...weak.main, why: { ...weak.main.why, notes: [weak.note, ...weak.main.why.notes].slice(0, 2) } };
+    return { ...base, verdict: other ? this.items.otherKind(it, old, level) : weak?.verdict && !(it.reqLevel > level) ? weak.verdict : this.items.advice(it, all.score, level, x), ...(x ? { compare: { ...x, old: { name: old.name, score: o.score, grade: o.grade } } } : {}) };
+  }
+  /** Traegt er noch eine andere Waffenart (Dolche und im zweiten Set eine Falle), kann das Item der einen nuetzen und der anderen schaden. Dann gilt der Vergleich fuer die erste Waffe (main), und das andere steht dabei. */
+  weaker(it, old, x, c, slot, level) {
+    const cls = k => { const w = c?.gear[k] && this.items.parse(c.gear[k]); return w?.slot === 'weapon' ? w.cls : null; }, main = cls('weapon') || cls('offhand'), me = this.me(c, slot, null, level);
+    for (const k of new Set(['weapon2', 'offhand2'].map(cls))) {
+      const list = k && main && k !== main && ![main, cls('offhand')].includes(k) ? this.items.users(it, this.stock).filter(b => b.weapon.includes(k)) : []; if (!list.length) continue;
+      const own = this.items.users(it, this.stock).filter(b => b.weapon.includes(main)), a = this.builds.get(c.last)?.weapon.includes(main) || !own.length ? x : this.items.compare(it, old, own, level, me), b = this.items.compare(it, old, list, level, me && { ...me, hit: undefined, crit0: undefined });
+      if (b.dmg > -3 || a.dmg - b.dmg < 5) continue;
+      return { main: a, note: `Mit ${CLASS_DE[k]} (Waffenset 2) wird dein Schaden kleiner: etwa −${Math.abs(b.dmg)}\u00a0%.`, verdict: a.delta >= 3 && b.delta <= -3 ? `Besser mit ${CLASS_DE[main]}, schlechter mit ${CLASS_DE[k]}` : null };
+    }
+    return null;
   }
   /** Spielweisen, die zu den getragenen Waffen passen. Damit wird ohne Build verglichen. */
   styles(it, c) {

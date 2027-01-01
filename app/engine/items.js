@@ -140,6 +140,7 @@ const ORDER = ['dps', 'dpsphys', 'dpsele', 'dpschaos', 'crit', 'aps', 'arm', 'ev
 const nameOf = (text, value, low) => {
   const n = '[+-]?\\d+(?:[.,]\\d+)?', cut = text.replace(new RegExp(`^(?:(?:Erhaltet|Gewährt|Bewirkt|Regeneriert|Hat|Gain|Grants|Causes|Has) )?${n}%? (?:zur |zu |to |erhöhten )?`), '');
   let s = cut !== text ? cut : text.replace(new RegExp(`${n}(?: (?:bis|to) ${n})?`), 'X');
+  if (cut !== text) s = s.replace(/^maximalem (?=Energieschild$|Leben$|Mana$)/, '').replace(/^allen maximalen Elementarwiderständen$/, 'alle maximalen Elementarwiderstände').replace(/^maximale([mrn]) /, (_, e) => `maximale${e === 'm' ? 'r' : ''} `); // "zu maximalem Energieschild"
   if (low) s = s.replace(/^erhöht/, 'verringert').replace(/^increased/, 'reduced'); else if (value < 0) s = s.replace(/^verringert/, 'erhöht').replace(/^reduced/, 'increased');
   return s.charAt(0).toUpperCase() + s.slice(1);
 };
@@ -774,14 +775,14 @@ class Items {
   /**
    * Alle vergleichbaren Werte eines Items. Was schon in Schaden, Tempo, Krit oder Verteidigung
    * des Items steckt, zaehlt nicht doppelt: Diese Zeilen kommen mit "part" dazu, damit man auch ihr Level sieht. Sammelwerte (alle Widerstaende) werden aufgeteilt.
-   * side und lv: Praefix oder Suffix und das Level, bei zwei zusammengezaehlten Werten beide.
+   * side und lv: Praefix oder Suffix und das Level, bei zwei zusammengezaehlten Werten beide (side ist dann 'both', wenn es eins von jedem ist).
    */
   values(it) {
     const rows = new Map(), p = it.props, armour = ARMOURS.has(it.cls), fmt = n => (Math.round(n * 100) / 100).toLocaleString('de-DE', { maximumFractionDigits: 2 });
     const levels = this.affixLevels(it); let at = null; // Level des Werts, der gerade dran ist
     const add = (key, k, v, u = '', o = {}) => {
       const r = rows.get(key) || { k, v: 0, u, lo: 0, hi: 0, lv: [], ...o };
-      if (at) { r.side = r.side || at.side; if (at.level) r.lv.push(at.level); }
+      if (at) { r.side = r.side && at.side && r.side !== at.side ? 'both' : r.side || at.side; if (at.level) r.lv.push(at.level); }
       r.v += v; if (o.range) { r.lo += o.range[0]; r.hi += o.range[1]; }
       r.s = r.range ? `${fmt(r.lo)} bis ${fmt(r.hi)}` : fmt(r.v) + r.u; rows.set(key, r);
     };
@@ -817,7 +818,7 @@ class Items {
       const cell = cols.map(c => c.get(key)), any = cell.find(Boolean), rank = ORDER.indexOf(key);
       if (any.effect && !(cell[0]?.s && cell.slice(1).some(Boolean))) { if (!cell[0]) cell.slice(1).forEach((x, i) => x && lost[i].push(say(x))); else if (!cell.slice(1).some(Boolean)) gain.push(say(cell[0])); continue; }
       const v = cell.map(x => Math.round((x?.v || 0) * 100) / 100), top = Math.max(...v);
-      rows.push({ k: any.k, s: cell.map(x => x?.s || '–'), best: v.map(x => x === top && v.some(y => y < top)), d: Math.round((v[0] - v[1]) * 100) / 100, u: any.u, side: any.side || null, lv: cell.map(x => x?.lv?.length ? x.lv : null), rank: rank < 0 ? 99 : rank });
+      rows.push({ k: any.k, s: cell.map(x => x?.s || '–'), best: v.map(x => x === top && v.some(y => y < top)), d: Math.round((v[0] - v[1]) * 100) / 100, u: any.u, side: cell.reduce((a, x) => (a && x?.side && a !== x.side ? 'both' : a || x?.side), null) || null, lv: cell.map(x => x?.lv?.length ? x.lv : null), rank: rank < 0 ? 99 : rank });
     }
     return { rows: rows.sort((a, b) => a.rank - b.rank), lost, gain };
   }
