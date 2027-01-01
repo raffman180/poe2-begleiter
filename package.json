@@ -1,7 +1,7 @@
 {
   "name": "poe2-begleiter",
   "productName": "PoE2 Begleiter",
-  "version": "1.21.0",
+  "version": "1.22.0",
   "description": "Deutsches Begleit-Overlay fuer Path of Exile 2: Builds, Skilltree-Reihenfolge und Item-Bewertung",
   "main": "app/main.js",
   "private": true,

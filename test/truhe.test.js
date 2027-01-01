@@ -2,7 +2,7 @@
 // Truhe und Inventar: erkennen, zaehlen, zusammenrechnen. Die Bilder werden hier gemalt, ohne Spiel und ohne Internet.
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('fs'), path = require('path');
 const S = require('../app/engine/stash'), B = require('./truhenbild'), { Core } = require('../app/core'), { slim } = require('../app/engine/prices'), P = new Core(null).prices;
-const skip = B.there ? false : 'Vorlagen fehlen (sie liegen nicht auf GitHub)'; let T = null; const load = () => (T ??= S.load(...B.files)), read = (c, full) => S.read(load(), c instanceof S.Pixels ? c : B.pixels(c, full)), by = p => Object.fromEntries(p.items.map(i => [i.name, i.count]));
+const skip = B.there ? false : 'Bilder zum Erkennen fehlen noch (npm start holt sie)'; let T = null; const load = () => (T ??= S.load(...B.files)), read = (c, full) => S.read(load(), c instanceof S.Pixels ? c : B.pixels(c, full)), by = p => Object.fromEntries(p.items.map(i => [i.name, i.count]));
 const CUR = { core: { rates: { exalted: 300, chaos: 15 }, primary: 'divine', secondary: 'chaos' }, items: [{ id: 'e', name: 'Exalted Orb' }, { id: 'd', name: 'Divine Orb' }], lines: [{ id: 'e', primaryValue: 1 / 300, volumePrimaryValue: 9 }, { id: 'd', primaryValue: 1, volumePrimaryValue: 9 }] };
 
 test('Alle Spezialfaecher: richtiges Fach, richtige Zahl, nichts erfunden', { skip }, () => {
@@ -49,8 +49,17 @@ test('Wert: Summe, Rangliste, und was fehlt, steht dabei', () => {
   assert.deepEqual([h.load, h.none, h.unread, h.gear], [0, 1, 2, 2]); assert.deepEqual(h.items.map(i => i.state), ['ok', 'ok', 'ok', 'count', 'name', 'none', 'gear', 'gear']);
   assert.equal(P.hoard(place, () => null).load, 4); assert.equal(P.hoard(place, () => undefined).chaos, 0); assert.deepEqual(P.types([place]), [{ list: 'exchange', type: 'Currency' }]);
 });
-test('Nur ein Bild je Druck, und die Vorlagen bleiben privat', () => {
+test('Nur ein Bild je Druck, und die Bilder aus dem Spiel werden nicht mitverteilt', () => {
   const src = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), pic = src('app/picture.js'), work = src('app/stashwork.js'), main = src('app/main.js');
   assert.ok(!/setInterval|setTimeout|SendInput|keybd|mouse_event|writeFile/.test(pic + work), 'kein Dauerbetrieb, keine Eingaben, nichts auf die Platte'); assert.equal(main.match(/askReader\(ask\)/g).length, 1); assert.equal(main.match(/await other\(/g).length, 1); assert.equal(main.match(/getSources/g).length, 1); assert.equal(main.match(/\bpicture\.take\b/g), null); assert.equal(work.match(/picture\.take\(/g).length, 1);
-  for (const f of ['.gitignore', 'tools/paket.js']) for (const n of ['truhe.json.gz', 'truhe-bilder.json.gz']) assert.ok(src(f).includes('app/data/' + n), `${f}: ${n}`);
+  assert.match(src('.gitignore'), /^\/daten\/$/m); assert.doesNotMatch(src('tools/paket.js'), /vorlagen|'daten/); assert.deepEqual(fs.readdirSync(path.join(__dirname, '../app/data')).filter(f => /truhe|items\.json|windows\.json|vorlagen/.test(f)), []);
+});
+test('Bilder zum Erkennen holen: nur der feste Stand, nur mit richtiger Pruefsumme, nur einmal', async () => {
+  const { Loot, lootLoader, HOST, FILES } = require('../app/loot'), dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'poe2-loot-')), asked = []; assert.match(HOST, /^https:\/\/raw\.githubusercontent\.com\/mirodrigom\/poeden-overlay\/[0-9a-f]{40}\/main\/data\/$/); assert.ok(FILES.every(f => /^[0-9a-f]{64}$/.test(f.sha)));
+  try {
+    const l = new Loot({ dir: path.join(dir, 'vorlagen'), load: async u => { asked.push(u); return { status: 200, data: Buffer.from('falsch') }; } }), leer = () => assert.ok(!fs.existsSync(l.dir)); const bad = await l.get(); assert.equal(bad.why, 'weg'); assert.match(bad.error, /Prüfsumme/); leer();
+    l.load = async () => { throw new Error('kein Netz'); }; assert.deepEqual(await l.get(), { why: 'net' }); l.load = async () => ({ status: 404, data: null }); assert.deepEqual(await l.get(), { why: 'weg' }); l.load = async () => ({ status: 503, data: null }); assert.deepEqual(await l.get(), { why: 'net' }); leer(); assert.equal(l.files(), null);
+    await assert.rejects(lootLoader({ fetch: () => assert.fail('darf nicht laden') }, '1')('https://raw.githubusercontent.com/andere/datei'), /Fremde Adresse/);
+    if (B.there) { asked.length = 0; l.load = async u => { asked.push(u); return { status: 200, data: fs.readFileSync(path.join(path.dirname(B.files[0]), path.basename(u))) }; }; const [a, b] = await Promise.all([l.get(), l.get()]); assert.ok(a.ok && b.ok); assert.deepEqual(asked, FILES.map(f => HOST + f.name)); assert.equal(l.files().length, 2); assert.deepEqual(fs.readdirSync(l.dir).sort(), ['items.json.gz', 'windows.json.gz']); assert.ok((await l.get()).ok); assert.equal(asked.length, 2, 'danach nie wieder'); }
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });

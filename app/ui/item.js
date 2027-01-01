@@ -2,7 +2,7 @@
 const P = document.getElementById('p');
 let cur = null, bye = null;
 /** Die Bilder der Waehrungen gleich laden, damit sie mit der Karte da sind und nicht erst danach erscheinen. */
-let ready = null; const preload = () => { ready ??= ['chaos', 'ex', 'div'].map(k => { const i = new Image(); i.src = `../data/${k}.webp`; i.decode().catch(() => {}); return i; }); };
+let ready = null; const preload = () => { ready ??= ['chaos', 'ex', 'div'].map(k => { const i = new Image(); i.src = coinSrc(k); i.decode().catch(() => {}); return i; }); };
 /** Hoehe und die Flaeche, die Klicks annimmt. Die Karte wird gezeigt, sobald das hier ankommt. */
 const tell = () => { const b = P.getBoundingClientRect(); window.app.size(b.height + 8, [[b.left, b.top, b.width, b.height]], cur?.look.nr); };
 /** Erst zeichnen, dann melden. Zeichnet Windows gerade nicht, kommt die Meldung trotzdem. Was eine neuere Karte ueberholt hat, meldet sich nicht mehr. */
@@ -12,7 +12,7 @@ function draw(r) {
   clearTimeout(bye); // sonst schliesst eine alte Meldung die neue Karte
   cur = r; turn++;
   if (!r) { P.innerHTML = ''; return; } // zu: leer warten, damit beim naechsten Mal nie kurz das alte Item erscheint
-  const v = r.look, room = v.maxH; PICS = v.pics !== false; if (PICS) preload();
+  const v = r.look, room = v.maxH; PICS = v.pics; if (PICS) preload();
   document.documentElement.dataset.theme = v.theme || 'cold';
   P.style.zoom = v.scale || 1;
   const acts = r.kind === 'gear' && !r.unid && v.tab !== 'compare' ? '' : wearButtons(r);

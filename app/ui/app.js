@@ -176,7 +176,7 @@ function sellBox(r) {
 }
 function itemsPage() {
   const k = V.settings.keys;
-  return `<h1>Items bewerten</h1><p class="soft" style="margin:8px 0 20px">Im Spiel: Maus auf ein Item, dann <kbd>${esc(k.check)}</kbd>. Die große Note sagt, wie gut das Item allgemein auf deiner Stufe ist, egal für welchen Build. Hier kannst du auch einen kopierten Item-Text einfügen.${B.loot ? ` Mit <kbd>${esc(k.stash)}</kbd> siehst du bei offener Truhe oder offenem Inventar, was alles darin wert ist.` : ''}</p>
+  return `<h1>Items bewerten</h1><p class="soft" style="margin:8px 0 20px">Im Spiel: Maus auf ein Item, dann <kbd>${esc(k.check)}</kbd>. Die große Note sagt, wie gut das Item allgemein auf deiner Stufe ist, egal für welchen Build. Hier kannst du auch einen kopierten Item-Text einfügen. Mit <kbd>${esc(k.stash)}</kbd> siehst du bei offener Truhe oder offenem Inventar, was alles darin wert ist.</p>
   <div class="it"><section><label class="f">Item-Text<textarea id="itx" rows="9" placeholder="Im Spiel Strg+C auf einem Item drücken und hier einfügen">${esc(ui.itemText || '')}</textarea></label><div class="row" style="margin-top:10px"><button class="btn" data-a="rate">Bewerten</button><button class="btn q" data-a="paste">Aus der Zwischenablage</button></div>
   <h2 style="margin-top:32px">Deine Ausrüstung</h2><p class="soft sm">Prüfe ein Item und speichere es als „Trage ich jetzt“. Danach siehst du bei jedem Fund, ob er besser ist.</p>
   <div class="slots">${V.gear.map(g => (g.name ? slotBtn(g) : `<div class="slot e"><div>${esc(g.label)}<small>noch nichts gespeichert</small></div></div>`)).join('')}</div></section>
@@ -204,13 +204,13 @@ function settingsPage() {
     <div class="ln"><span><b>Build</b><br><span class="soft sm">${V.char?.free ? 'Du spielst ohne Build. Items werden allgemein bewertet.' : esc(V.builds.find(b => b.id === V.buildId)?.name || 'noch keiner')}</span></span>${V.char?.free ? '<button class="btn q s" data-go="builds">Build auswählen</button>' : '<button class="btn q s" data-a="free">Ohne Build spielen</button>'}</div>
     <div class="ln"><span><b>Schon gesetzte Punkte</b><br><span class="soft sm">Wenn deine Punkte im Spiel anders liegen als hier.</span></span><button class="btn q s" data-a="editpts" ${V.buildId || V.char?.free ? '' : 'disabled'}>Punkte eintragen</button></div>
     <div class="ln"><span><b>Von Hand anlegen</b></span><span class="row" style="flex-wrap:nowrap"><input type="text" id="cn" placeholder="Name" maxlength="30" style="width:150px"><button class="btn q s" data-a="addchar">Anlegen</button></span></div></section>
-  <section><h2>Tasten</h2>${key('check', 'Item prüfen')}${B.loot ? key('stash', 'Truhe und Inventar bewerten') : ''}${key('live', 'Live-Preise zum Item öffnen')}${key('done', 'Punkt als gesetzt abhaken')}${key('overlay', 'Overlay ein und aus')}${key('app', 'Diese App öffnen')}<p class="soft sm" style="margin-top:8px">Zum Ändern anklicken und die neue Taste drücken. Esc bricht ab. Die Tasten gelten nur im Spiel und in diesem Fenster, damit sie in anderen Programmen frei bleiben. Nur „Diese App öffnen“ geht überall.</p></section>
+  <section><h2>Tasten</h2>${key('check', 'Item prüfen')}${key('stash', 'Truhe und Inventar bewerten')}${key('live', 'Live-Preise zum Item öffnen')}${key('done', 'Punkt als gesetzt abhaken')}${key('overlay', 'Overlay ein und aus')}${key('app', 'Diese App öffnen')}<p class="soft sm" style="margin-top:8px">Zum Ändern anklicken und die neue Taste drücken. Esc bricht ab. Die Tasten gelten nur im Spiel und in diesem Fenster, damit sie in anderen Programmen frei bleiben. Nur „Diese App öffnen“ geht überall.</p></section>
   <section><h2>Overlay</h2>${sw('overlayOn', 'Overlay anzeigen', 'Lässt sich im Spiel jederzeit mit der Taste umschalten.')}${sw('onlyInGame', 'Nur im Spiel zeigen', 'Blendet das Overlay aus, sobald ein anderes Fenster vorn ist.')}${sw('compact', 'Kleine Ansicht', 'Zeigt nur den nächsten Punkt und Belohnungen im Gebiet.')}
     <label class="ln"><b>Größe</b><input type="range" min="0.8" max="1.6" step="0.05" value="${s.scale}" data-range="scale"></label><label class="ln"><b>Deckkraft</b><input type="range" min="0.55" max="1" step="0.05" value="${s.opacity}" data-range="opacity"></label>
     <div class="ln"><span><b>Position</b><br><span class="soft sm">Im Spiel an der Kopfzeile ziehen.</span></span><button class="btn q s" data-a="resetpos">Zurücksetzen</button></div></section>
   <section><h2>Preise</h2><div class="ln"><span><b>Deine Liga</b><br><span class="soft sm">Jede Liga hat eigene Preise. Du siehst sie im Spiel bei der Charakterauswahl.</span></span><select data-league>${[...new Set([...B.leagues, s.league])].map(l => `<option ${l === s.league && !ui.league ? 'selected' : ''}>${esc(l)}</option>`).join('')}<option value="" ${ui.league ? 'selected' : ''}>Andere Liga</option></select></div>
     ${ui.league ? '<div class="ln"><span><b>Name der Liga</b><br><span class="soft sm">Genau so, wie er auf der Handelsseite steht.</span></span><span class="row" style="flex-wrap:nowrap"><input type="text" id="lg" maxlength="60" style="width:180px"><button class="btn q s" data-a="league">Speichern</button></span></div>' : ''}
-    ${sw('est', 'Seltene Items schätzen', 'Rechnet auf deinem PC aus, wofür gleich gute Items angeboten wurden. Nichts wird verschickt.')}${sw('prices', 'Preise auf der Karte zeigen', 'Für Währung, Runen, rohe Gemmen und einzigartige Items. Richtwerte von poe.ninja, dort etwa stündlich neu. Verschickt werden nur Liga und Warengruppe.')}
+    ${sw('est', 'Seltene Items schätzen', 'Rechnet auf deinem PC aus, wofür gleich gute Items angeboten wurden. Nichts wird verschickt.')}${sw('prices', 'Preise auf der Karte zeigen', 'Für Währung, Runen, rohe Gemmen und einzigartige Items. Richtwerte von poe.ninja, dort etwa stündlich neu. Verschickt werden nur Liga und Warengruppe. Für Truhe und Inventar holt das Programm dazu einmal 4 MB Bilder von GitHub.')}
     <div class="ln"><span><b>Live-Preise öffnen</b><br><span class="soft sm">Zeigt, wofür ähnliche Items gerade angeboten werden, auf der offiziellen Handelsseite. Lädt sie im Overlay nicht, nimm den Browser.</span></span><select data-tradein><option value="overlay" ${s.tradeIn === 'browser' ? '' : 'selected'}>Im Overlay</option><option value="browser" ${s.tradeIn === 'browser' ? 'selected' : ''}>Im Browser</option></select></div></section>
   <section><h2>Daten und Regeln</h2>${sw('logOk', 'Logdatei des Spiels lesen', 'Erkennt Stufe, Gebiet, Quest-Punkte und gesetzte Passivpunkte. Chat wird übersprungen, nichts verlässt deinen PC.')}${sw('autoPts', 'Gesetzte Punkte automatisch übernehmen', 'Aus der Logdatei. Aus: Du hakst jeden Punkt selbst ab.')}
     <div class="ln"><span><b>Item kopieren</b><br><span class="soft sm">Automatisch: Deine Taste löst genau ein Strg+C im Spiel aus. Von Hand: Du drückst erst Strg+C, dann die Taste.</span></span><select data-copy><option value="auto" ${s.copy === 'auto' ? 'selected' : ''}>Automatisch</option><option value="manual" ${s.copy === 'manual' ? 'selected' : ''}>Von Hand</option></select></div>
@@ -289,7 +289,7 @@ async function wizard(a) {
 }
 
 // ------------------------------------------------------------------ Ereignisse
-async function refresh() { V = await call('view'); await gearFor(); }
+async function refresh() { V = await call('view'); PICS = V.pics; await gearFor(); }
 async function gearFor() {
   const k = V.buildId && V.char ? V.buildId + V.char.taken.join() : null; if (k !== ui.respKey) { ui.resp = k ? await call('respec') : null; ui.respKey = k; }
   if (V.buildId && ui.gearId !== V.buildId) { ui.gear = (await call('build', V.buildId)).gear; ui.gearId = V.buildId; }
@@ -383,7 +383,7 @@ window.app.on('toast', toast); window.app.on('go', p => { if (MOD.hidden) go(p);
 
 (async () => {
   [B, V, TREE] = await Promise.all([call('boot'), call('view'), call('tree')]);
-  PICS = B.pics !== false; V = await call('view'); await gearFor(); await pick(V.buildId || V.builds.find(b => b.cls === V.char?.cls)?.id || V.builds[0].id);
+  await refresh(); await pick(V.buildId || V.builds.find(b => b.cls === V.char?.cls)?.id || V.builds[0].id);
   render(true); if (!V.settings.welcomed) welcome();
   document.body.dataset.ready = '1';
 })();

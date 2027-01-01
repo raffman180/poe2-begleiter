@@ -1,9 +1,9 @@
 'use strict';
 /* Malt Truhenfaecher fuer die Tests. Hintergrund, Ziffern und Item-Bilder kommen aus denselben Vorlagen wie im Spiel. */
-const path = require('path'), { Pixels, unpack, CELL, LINES } = require('../app/engine/stash');
-const DATA = path.join(__dirname, '..', 'app', 'data'), W = 1250, H = 1440, bytes = s => Buffer.from(s, 'base64');
-const files = [path.join(DATA, 'truhe.json.gz'), path.join(DATA, 'truhe-bilder.json.gz')], there = files.every(f => require('fs').existsSync(f)); // auf GitHub fehlen sie
-let raw = null, pics = null; const get = () => { raw ??= unpack(files[0]); pics ??= unpack(files[1]); return raw; };
+const path = require('path'), { Pixels, unpack, looksOf, CELL, LINES } = require('../app/engine/stash');
+const DATA = path.join(__dirname, '..', 'daten', 'vorlagen'), W = 1250, H = 1440, bytes = s => Buffer.from(s, 'base64');
+const files = [path.join(DATA, 'windows.json.gz'), path.join(DATA, 'items.json.gz')], there = files.every(f => require('fs').existsSync(f)); // das Programm holt sie beim ersten Start, vorher fehlen sie
+let raw = null, pics = null; const get = () => { raw ??= unpack(files[0]); pics ??= looksOf(files[1]); return raw; };
 /** Immer dieselbe Zufallsfolge, damit ein Fehler wiederkommt. */
 function dice(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 2 ** 32; }; }
 const canvas = (w = W) => ({ data: Buffer.alloc(w * H * 3), w });

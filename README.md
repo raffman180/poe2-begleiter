@@ -10,6 +10,7 @@ Ein deutsches Overlay für **Path of Exile 2**. Es zeigt dir im Spiel, welchen P
 - **Skilltree Punkt für Punkt:** 54 fertige Builds für alle zehn Klassen, dazu ein Build-Finder und ein Baukasten für eigene Builds. Gesetzte Punkte erkennt das Programm von allein.
 - **Items bewerten mit F6:** eine Note von S bis E, jeder Wert mit seinem Level und ein Vergleich mit dem, was du trägst.
 - **Preise in Chaossphären:** eine Schätzung für seltene Items, die nur auf deinem PC rechnet. Dazu Richtwerte von poe.ninja für Währung, Runen, Gemmen und einzigartige Items.
+- **Truhe und Inventar mit F5:** schreibt Preise auf deine Sachen und rechnet die Summe aus. Einzigartige Items erkennt es am Bild, seltene zählen nach F6 mit.
 - **Live-Angebote mit F10:** öffnet die offizielle Handelsseite mit fertiger Suche.
 - **Kampagne:** erinnert dich im richtigen Gebiet an dauerhafte Belohnungen.
 - **Auch ohne Build:** Dann bewertet es nur deine Items, und du entscheidest alles selbst.
@@ -33,6 +34,7 @@ Danach führt dich das Programm durch vier kurze Fragen. Alles Weitere steht in 
 ## Tasten
 | Taste | Was passiert |
 |---|---|
+| F5 | Zeigen, was Truhe und Inventar wert sind |
 | F6 | Item unter der Maus bewerten |
 | F7 | Punkt als gesetzt abhaken |
 | F8 | Overlay ein und aus |
@@ -47,6 +49,8 @@ Alle Tasten lassen sich ändern. Bis auf F9 gelten sie nur im Spiel und in den F
 - Mit deiner Zustimmung liest es die Logdatei des Spiels: Stufe, Gebiet und Passivpunkte. Chat wird übersprungen.
 - Die Handelsseite wird nur angezeigt. Das Programm fragt dort nichts ab und klickt nichts.
 - Verschickt wird nichts über dich. Für die Preislisten gehen nur Liga und Warengruppe an poe.ninja, und das lässt sich abschalten.
+- Beim ersten Start holt es einmal 4 MB Bilder zum Erkennen deiner Items von GitHub, aus dem Projekt [PoEden Overlay](https://github.com/mirodrigom/poeden-overlay).
+- F5 macht ein einziges Bild vom Spielfenster, liest es auf deinem PC und verwirft es.
 
 Es ist nicht von Grinding Gear Games geprüft oder freigegeben. Du benutzt es auf eigene Verantwortung.
 
@@ -56,7 +60,7 @@ Schreib unter „Issues“, was du gemacht hast und was passiert ist. Hilfreich 
 ## Mitbauen
 - `npm test` startet alle Tests. Sie laufen unsichtbar und fassen das Spiel nicht an.
 - `npm run paket` baut die ZIP-Datei zum Herunterladen.
-- **Truhe und Inventar bewerten (F5)** geht nur mit Vorlagen, die kleine Bilder aus dem Spiel enthalten. Sie liegen deshalb nicht hier, und ohne sie fehlt die Taste. `tools/build_stash.py` baut sie aus zwei Dateien von [PoEden Overlay](https://github.com/mirodrigom/poeden-overlay), der Weg steht oben in der Datei.
+- Die Bilder zum Erkennen (F5) liegen nicht in diesem Projekt, denn sie gehören Grinding Gear Games. `npm start` holt sie beim ersten Mal nach `daten/vorlagen`. Ohne sie überspringt `npm test` die passenden Tests.
 
 Stand der Daten: PoE2 1.0, Dezember 2026. Nach großen Patches können Punkte und Werte abweichen.
 

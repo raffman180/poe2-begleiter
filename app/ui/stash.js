@@ -45,7 +45,7 @@ function place() { // die Tafel steht neben der Truhe, oder links vom Inventar
 function tell() { const r = P.getBoundingClientRect(); window.app.size(r.height, [[r.left, r.top, r.width, r.height]], D.nr); }
 window.app.on('stash', d => {
   if (!d) { D = null; T.innerHTML = P.innerHTML = ''; return; }
-  D = d; PICS = D.pics !== false; document.documentElement.dataset.theme = D.theme; tags(); panel(); place();
+  D = d; PICS = D.pics; document.documentElement.dataset.theme = D.theme; tags(); panel(); place();
   requestAnimationFrame(() => { if (D === d) tell(); });
 });
 addEventListener('click', e => {

@@ -20,7 +20,7 @@ Das Erkennen in `app/engine/stash.js` folgt diesen beiden Programmen:
 - [PoEden Overlay](https://github.com/mirodrigom/poeden-overlay), MIT-Lizenz, Copyright (c) 2020 Alexander Drozdov, Copyright (c) 2026 Rodrigo Martinez
 - [poe2pricer](https://github.com/saxe78/poe2pricer), MIT-Lizenz, Copyright (c) 2026 saxe78
 
-Die Vorlagen dazu enthalten verkleinerte Bilder aus dem Spiel. Sie gehören Grinding Gear Games und liegen deshalb nicht in diesem Projekt.
+Die Bilder aus dem Spiel, an denen es Items erkennt, gehören Grinding Gear Games und liegen nicht in diesem Projekt. Das Programm holt sie beim ersten Start einmal aus dem Projekt PoEden Overlay auf den eigenen PC (`app/loot.js`).
 
 ## Preisschätzung
 `app/data/price.json` und `app/data/price.bin` sind ein eigenes Rechenmodell. Gelernt wurde aus Angebotspreisen, die [StashSage](https://github.com/rheinze08/StashSage) veröffentlicht hat, MIT-Lizenz, Copyright (c) 2026 Budodude.

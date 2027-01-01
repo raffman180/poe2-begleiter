@@ -297,11 +297,15 @@ function sameShare(a, b) { let hit = 0; const all = new Set([...a.keys(), ...b.k
 
 // ------------------------------------------------------------------ Alles zusammen
 const unpack = f => JSON.parse(zlib.gunzipSync(fs.readFileSync(f)).toString('utf8'));
+/** Aus der Bilderdatei ([Name, Art, Breite, Hoehe, Bild]) nur das, was hier gebraucht wird: Stapelbares auf einem Feld und einzigartige Items. Seltene haben keinen festen Preis. */
+const looksOf = f => { const { items, pictures } = unpack(f); return { items: items.filter(([, kind, w, h]) => kind === 'currency' && w === 1 && h === 1).map(([n, , , , p]) => [n, p]), uniques: items.filter(([n, kind]) => kind === 'unique' && !n.endsWith(' Tablet')).map(([n, , w, h, p]) => [n, p, w, h]), pictures }; };
+/** Die Bilder der drei Waehrungen, in denen Preise stehen: je 24 x 48 Punkte RGBA. */
+const coins = raw => Object.fromEntries([['chaos', 'Chaos Orb'], ['ex', 'Exalted Orb'], ['div', 'Divine Orb']].map(([k, n]) => [k, bytes(raw.pictures[raw.items.find(i => i[0] === n)[1]])]));
 function load(tabsFile, looksFile) {
   const raw = unpack(tabsFile);
-  return { area: raw.area, tabs: loadTabs(raw), digits: SIZES.map(s => drawGlyphs(raw.digits, s)), marks: [0, 1].map(i => SIZES.map(s => drawGlyphs(raw.marks, s)[i])), ...pictures(unpack(looksFile)) };
+  return { area: raw.area, tabs: loadTabs(raw), digits: SIZES.map(s => drawGlyphs(raw.digits, s)), marks: [0, 1].map(i => SIZES.map(s => drawGlyphs(raw.marks, s)[i])), ...pictures(looksOf(looksFile)) };
 }
-const pictures = raw => ({ looks: loadLooks(raw), uniques: loadUniques(raw) });
+const pictures = raw => ({ looks: loadLooks(raw), uniques: loadUniques(raw), coins: coins(raw) });
 /**
  * Ein Bild lesen: links die Truhe, rechts das Inventar. Gibt eine Liste mit 0 bis 2 Teilen zurueck, Plaetze in Anteilen der Bildhoehe.
  * kind: Name des Spezialfachs, "grid" fuer ein normales Fach, "quad" fuer das grosse Raster (dafuer sind die Zahlen zu klein), "bag" fuers Inventar.
@@ -317,4 +321,4 @@ function read(S, picture) {
 /** Ganz schwarz? Dann laeuft das Spiel im echten Vollbild, und Windows gibt kein Bild her. */
 function dark({ light }) { let m = 0; for (let i = 0; i < light.length; i += 997) m = Math.max(m, light[i]); return m < 6; }
 
-module.exports = { Pixels, load, read, dark, near, sameShare, BAG, scaled, findTab, findGrid, findItem, sure, unpack, CELL, LINES, TALL };
+module.exports = { Pixels, load, read, dark, near, sameShare, BAG, scaled, findTab, findGrid, findItem, sure, unpack, looksOf, CELL, LINES, TALL };

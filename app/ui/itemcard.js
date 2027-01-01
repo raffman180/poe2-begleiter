@@ -50,8 +50,9 @@ const changeHtml = w => (w ? `${w.line ? `<div class="chg">${esc(w.line)}</div>`
    Gerechnet wird in Goettlichen Sphaeren (div). Kurse R: { ex, chaos } = so viele gibt es davon fuer eine Goettliche. */
 const COIN = { chaos: ['Chaossphäre', 'Chaossphären'], ex: ['Erhabene Sphäre', 'Erhabene Sphären'], div: ['Göttliche Sphäre', 'Göttliche Sphären'] };
 /** Bild der Waehrung (../data). Der Name steht immer daneben, deshalb kein Ersatztext. */
-let PICS = true; // false: Die Bilder der Waehrungen fehlen, dann bleiben die Namen allein stehen
-const pic = k => !PICS ? '' : `<img class="coin" src="../data/${k}.webp" alt="" width="108" height="108" decoding="sync" draggable="false">`;
+let PICS = true; // oder { chaos, ex, div } mit eigenen Bildern. false: Sie fehlen, dann bleiben die Namen allein stehen
+const coinSrc = k => PICS[k] || `../data/${k}.webp`;
+const pic = k => !PICS ? '' : `<img class="coin" src="${coinSrc(k)}" alt="" width="108" height="108" decoding="sync" draggable="false">`;
 /** Setzt vor den Namen einer Waehrung ihr Bild. */
 const pics = h => h.replace(/ (Chaos|Erhabene|Göttliche)/g, (x, n) => ` ${pic(n === 'Chaos' ? 'chaos' : n === 'Erhabene' ? 'ex' : 'div')}${n}`);
 const SMOOTH = [1, 1.2, 1.5, 2, 2.5, 3, 3.5, 4, 5, 6, 7, 8, 10];

@@ -75,8 +75,8 @@ test('Gewuerfelte Items: Adresse passt immer, und jedes Item findet sich mit sei
   }
   assert.ok(n > 1000, String(n));
 });
-test('Ins Internet geht nur pricefeed.js (Listen von poe.ninja)', () => {
+test('Ins Internet gehen nur pricefeed.js (Listen von poe.ninja) und loot.js (einmal die Bilder zum Erkennen)', () => {
   const files = d => fs.readdirSync(d, { withFileTypes: true }).flatMap(e => (e.isDirectory() ? files(path.join(d, e.name)) : e.name.endsWith('.js') ? [path.join(d, e.name)] : []));
-  assert.equal(require('../app/pricefeed').HOST, 'https://poe.ninja/poe2/api/economy/'); assert.doesNotMatch(fs.readFileSync(path.join(__dirname, '../app/main.js'), 'utf8').replace('loader(net,', '').replace("dialog, net, powerMonitor } = require('electron')", ''), /\bnet\b/);
-  for (const f of files(path.join(__dirname, '../app')).filter(f => !/pricefeed\.js$/.test(f))) assert.doesNotMatch(fs.readFileSync(f, 'utf8'), /\bfetch\(|XMLHttpRequest|WebSocket|sendBeacon|require\(['"](node:)?(https?|net|tls|http2|dgram)['"]\)|\bnet\.request/, f);
+  assert.equal(require('../app/pricefeed').HOST, 'https://poe.ninja/poe2/api/economy/'); assert.doesNotMatch(fs.readFileSync(path.join(__dirname, '../app/main.js'), 'utf8').replace('loader(net,', '').replace('lootLoader(net,', '').replace("r.why === 'net'", '').replace("dialog, net, powerMonitor } = require('electron')", ''), /\bnet\b/);
+  for (const f of files(path.join(__dirname, '../app')).filter(f => !/[\\/](pricefeed|loot)\.js$/.test(f))) assert.doesNotMatch(fs.readFileSync(f, 'utf8'), /\bfetch\(|XMLHttpRequest|WebSocket|sendBeacon|require\(['"](node:)?(https?|net|tls|http2|dgram)['"]\)|\bnet\.request/, f);
 });

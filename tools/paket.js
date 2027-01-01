@@ -9,7 +9,7 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 const root = path.join(__dirname, '..'), { version } = require('../package.json'), name = `PoE2-Begleiter-${version}`;
 const to = path.resolve(process.argv[2] || path.join(root, 'fertig')), out = path.join(to, name), app = path.join(out, 'resources', 'app'), zip = path.join(to, name + '-Windows.zip');
-const PRIVATE = ['app/engine/mein.js', 'app/data/chaos.webp', 'app/data/ex.webp', 'app/data/div.webp', 'app/data/truhe.json.gz', 'app/data/truhe-bilder.json.gz'].map(f => path.join(root, f));
+const PRIVATE = ['app/engine/mein.js', 'app/data/chaos.webp', 'app/data/ex.webp', 'app/data/div.webp'].map(f => path.join(root, f));
 
 fs.rmSync(out, { recursive: true, force: true }); fs.rmSync(zip, { force: true }); fs.mkdirSync(app, { recursive: true });
 // require('electron') laedt Electron, falls es nach "npm install" noch fehlt

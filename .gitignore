@@ -1,4 +1,4 @@
-# Private Daten: Charaktere, Einstellungen, Cookies der Handelsseite, Protokolle
+# Private Daten: Charaktere, Einstellungen, Cookies der Handelsseite, Protokolle, geladene Bilder zum Erkennen
 /daten/
 # Eigene Baum-Plaene
 /app/engine/mein.js
@@ -6,9 +6,6 @@
 /app/data/chaos.webp
 /app/data/ex.webp
 /app/data/div.webp
-# Vorlagen fuer Truhe und Inventar, mit verkleinerten Bildern aus dem Spiel. Ohne sie gibt es diese Funktion nicht
-/app/data/truhe.json.gz
-/app/data/truhe-bilder.json.gz
 # Wird mit "npm install" geholt oder mit "npm run paket" gebaut
 /node_modules/
 /fertig/

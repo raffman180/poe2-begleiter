@@ -11,7 +11,7 @@ const { grab, copied, cardSpot, oncePerPress } = require('./copy');
 const { LogWatcher, findLog } = require('./engine/log');
 const { writeBuild } = require('./engine/export');
 const { OWN_SITE, IN_WINDOW, leagueOf } = require('./engine/market');
-const { PriceFeed, loader } = require('./pricefeed');
+const { PriceFeed, loader } = require('./pricefeed'), { Loot, lootLoader, SIZE } = require('./loot');
 const { ErrorLog } = require('./errors');
 
 const ROOT = path.join(__dirname, '..');
@@ -30,8 +30,10 @@ if (!TEST && !app.requestSingleInstanceLock()) app.exit(0);
 
 let core, main, over, card, trade = null, tradeAt = null, tradeOn = false, tradeNr = 0, tradeT = null, feed, tray, watcher = null, timer = null, saveT = null, saving = false, cardT = null, keysFailed = [];
 const oops = (where, text) => e => { errors.note(where, e); toast(`${text}: ${e.message}`); };
-const PICS = ['chaos', 'ex', 'div'].every(k => fs.existsSync(path.join(__dirname, 'data', k + '.webp'))); // Bilder der Waehrungen, ohne sie stehen nur die Namen da
-const LOOT = ['truhe', 'truhe-bilder'].map(k => path.join(__dirname, 'data', k + '.json.gz')), LOOTS = LOOT.every(f => fs.existsSync(f)); // Vorlagen fuer Truhe und Inventar. Sie fehlen auf GitHub, dann gibt es diese Funktion nicht
+const loot = new Loot({ dir: path.join(TEST ? path.join(ROOT, 'daten') : DATA, 'vorlagen'), load: TEST ? async () => { throw new Error('Im Test wird nichts geladen'); } : lootLoader(net, app.getVersion()) }); // Bilder zum Erkennen von Truhe und Inventar
+/** Bilder der Waehrungen: true (liegen in app/data), { chaos, ex, div } aus den Bildern zum Erkennen, oder false, solange beide fehlen. Dann stehen nur die Namen da. */
+const COINS = ['chaos', 'ex', 'div']; let coinDir = path.join(__dirname, 'data'); const coinPics = () => { if (COINS.every(k => fs.existsSync(path.join(coinDir, k + '.webp')))) return true; try { return Object.fromEntries(COINS.map(k => [k, `data:image/png;base64,${fs.readFileSync(path.join(loot.dir, k + '.png')).toString('base64')}`])); } catch { return false; } };
+let PICS = coinPics();
 const PLANNER = () => path.join(app.getPath('documents'), 'My Games', 'Path of Exile 2', 'BuildPlanner');
 
 // ------------------------------------------------------------------ Speichern
@@ -392,24 +394,42 @@ let hoard = null, reader = null, hoardNr = 0, hoardNow = null, shooting = false,
 const asks = new Map(), sums = new Map(); let askNr = 0; // offene Fragen an den Lesefaden; gelesene Faecher je Liga, bis zum Beenden
 const HOARD = { Orbs: 'Währung', Essence: 'Essenzen', Delirium: 'Delirium', Breach: 'Riss', Ritual: 'Ritual', Abyss: 'Abgrund', Expedition: 'Expedition', Tablets: 'Fragmente', 'Socketable Runen': 'Runen', 'Socketable Runen 2': 'Runen, zweite Seite', 'Socketable Soul Cores': 'Seelenkerne', 'Socketable Idole': 'Götzen', 'Socketable 5': 'Weitere Sockel-Items', grid: 'Normales Fach', bag: 'Inventar', quad: 'Großes Fach' };
 function makeHoard() {
-  if (hoard || !LOOTS) return;
+  if (hoard) return;
   hoard = new BrowserWindow({ x: PARK, y: PARK, width: 800, height: 600, frame: false, transparent: true, resizable: false, maximizable: false, minimizable: false, skipTaskbar: true, focusable: false, show: false, hasShadow: false, fullscreenable: false, webPreferences: web, title: 'PoE2 Begleiter Truhe' });
   hoard.setAlwaysOnTop(true, 'screen-saver'); hoard.setIgnoreMouseEvents(true); native.noFade(hoard); guard(hoard); watch(hoard, 'Truhe');
   hoard.loadFile(path.join(__dirname, 'ui', 'stash.html')); hoard.webContents.on('did-finish-load', () => { if (hoardNow) drawHoard(); }); hoard.showInactive(); park(hoard);
-  askReader({ warm: true });
+}
+/** Vorlagen schon laden, damit der erste Druck nicht wartet. */
+function warmHoard() { makeHoard(); if (loot.files()) { askReader({ warm: true }); if (!PICS) makeCoins().catch(e => errors.note('Bilder der Währungen', e)); } }
+/** Kleine Bilder der Waehrungen neben den Preisen, einmal aus den Bildern zum Erkennen gemacht. */
+async function makeCoins() {
+  const { coins } = await askReader({ coins: true }); if (!coins) return;
+  for (const k of COINS) { const d = Buffer.from(coins[k]); for (let i = 0; i < d.length; i += 4) { const a = d[i + 3] / 255, r = d[i]; d[i] = d[i + 2] * a; d[i + 1] *= a; d[i + 2] = r * a; } fs.writeFileSync(path.join(loot.dir, k + '.png'), nativeImage.createFromBitmap(d, { width: 24, height: 48 }).resize({ width: 48, height: 48, quality: 'best' }).toPNG()); }
+  PICS = coinPics(); push();
+}
+/** Die Bilder zum Erkennen holen, falls sie noch fehlen. Passiert auf jedem PC nur einmal. */
+async function getLoot() { const r = await loot.get(); if (r.error) errors.note('Bilder zum Erkennen holen', r.error); if (r.ok) warmHoard(); return r; }
+/** Der Druck kam, bevor sie da waren: holen und Bescheid sagen. Gelesen wird erst beim naechsten Druck, denn ein Druck ist ein Bild von jetzt. */
+async function firstLoot(rect, k) {
+  const on = core.state.settings.prices, now = { rect, places: [], msg: on ? `Einen Moment: Ich hole einmalig die Bilder, an denen ich deine Sachen erkenne (${SIZE} MB). Danach sind sie fest eingebaut.` : NOPRICE, keep: false, tags: false, failed: new Set(), league: leagueOf(core.state.settings.league) };
+  makeHoard(); hideHoard(); hoardNow = now; native.pressed(LEAVE); drawHoard(); if (!on) return;
+  const r = await getLoot(); if (hoardNow !== now) return;
+  now.msg = r.ok ? `Fertig, die Bilder sind jetzt eingebaut. Drücke noch einmal ${k}.` : r.why === 'net' ? `Die Bilder zum Erkennen ließen sich nicht laden. Prüfe dein Internet und drücke dann noch einmal ${k}.` : r.why === 'weg' ? 'Die Bilder zum Erkennen gibt es dort nicht mehr, wo ich sie suche. Schau auf GitHub nach einer neuen Version vom Begleiter.' : 'Die Bilder zum Erkennen ließen sich nicht speichern. Der Fehler steht im Fehler-Protokoll (Einstellungen, ganz unten).'; drawHoard();
 }
 function askReader(m) {
   if (!reader) {
-    const w = reader = new Worker(path.join(__dirname, 'stashwork.js'), { workerData: { files: LOOT } }), gone = e => { if (reader === w) reader = null; if (e) errors.note('Truhe lesen', e); for (const f of asks.values()) f({ why: 'Fehler' }); asks.clear(); };
+    const w = reader = new Worker(path.join(__dirname, 'stashwork.js'), { workerData: { files: loot.files() } }), gone = e => { if (reader === w) reader = null; if (e) errors.note('Truhe lesen', e); for (const f of asks.values()) f({ why: 'Fehler' }); asks.clear(); };
     w.on('message', r => { asks.get(r.nr)?.(r); asks.delete(r.nr); }); w.on('error', gone); w.on('exit', () => gone()); w.unref();
   }
   const nr = ++askNr; reader.postMessage({ ...m, nr }); if (m.warm || m.forget) return null;
   return new Promise(ok => { asks.set(nr, ok); setTimeout(() => { if (asks.delete(nr)) ok({ why: 'Fehler', error: 'Das Lesen hat zu lange gedauert' }); }, 8000); });
 }
+const NOPRICE = 'Die Preise von poe.ninja sind ausgeschaltet. Du kannst sie in den Einstellungen einschalten.';
 async function stashKey() {
   if (inTrade()) { trade.webContents.reload(); return; } // dort heisst diese Taste wie im Browser "neu laden"
-  if (shooting || !LOOTS) return;
+  if (shooting) return;
   const ask = shot(), k = core.state.settings.keys.stash; if (!ask.rect) { toast(`Öffne im Spiel deine Truhe oder dein Inventar und drücke dann ${k}.`); return; }
+  if (!loot.files()) { await firstLoot(ask.rect, k); return; }
   shooting = true;
   try {
     makeHoard(); const was = isOn(hoard) && hoardNow?.tags ? hoardNow.sig : null, wait = [over, card, hoard].some(isOn);
@@ -418,7 +438,7 @@ async function stashKey() {
     let r = await askReader(ask); if (r.why === 'schwarz' || r.why === 'kein Bild') { const b = await other(ask.rect).catch(() => null); if (b) r = await askReader(b); }
     if (r.error) errors.note('Truhe lesen', r.error); note({ state: r.why || r.places.map(p => `${p.kind} ${p.items.length}+${p.gear.length}`).join(' + ') || 'nichts erkannt', ms: r.ms ?? 0, tries: 1, text: '' }, 'Truhen-Taste');
     const sig = r.places && JSON.stringify(r.places.map(p => [p.kind, p.items.map(i => [i.name, i.count, Math.round(i.box[0] * 200), Math.round(i.box[1] * 200)]), p.gear.map(g => [g.name, g.cell, g.w, g.h])])); if (was && sig === was) return; // noch einmal gedrueckt, nichts hat sich geaendert: zumachen
-    const msg = r.why === 'schwarz' || r.why === 'kein Bild' ? 'Windows gibt kein Bild vom Spiel her. Stell im Spiel unter „Grafik“ das randlose Fenster ein.' : r.why ? 'Da ist beim Lesen etwas schiefgegangen. Versuch es noch einmal. Der Fehler steht im Fehler-Protokoll (Einstellungen, ganz unten).' : !r.places.length ? `Hier erkenne ich weder Truhe noch Inventar. Öffne eins davon, nimm die Maus von den Sachen weg und drücke ${k} noch einmal.` : !core.state.settings.prices ? 'Die Preise von poe.ninja sind ausgeschaltet. Du kannst sie in den Einstellungen einschalten.' : null;
+    const msg = r.why === 'schwarz' || r.why === 'kein Bild' ? 'Windows gibt kein Bild vom Spiel her. Stell im Spiel unter „Grafik“ das randlose Fenster ein.' : r.why ? 'Da ist beim Lesen etwas schiefgegangen. Versuch es noch einmal. Der Fehler steht im Fehler-Protokoll (Einstellungen, ganz unten).' : !r.places.length ? `Hier erkenne ich weder Truhe noch Inventar. Öffne eins davon, nimm die Maus von den Sachen weg und drücke ${k} noch einmal.` : !core.state.settings.prices ? NOPRICE : null;
     hoardNow = { rect: ask.rect, places: msg ? [] : r.places, sig, msg, keep: !r.why && !!r.places && !r.places.length, tags: !msg, failed: new Set(), league: leagueOf(core.state.settings.league) };
     for (const p of hoardNow.places) if (p.kind !== 'quad') { p.mem = remember(hoardNow.league, p); p.extra = p.mem.extra; }
     native.pressed(LEAVE); drawHoard(); if (!msg) loadHoard(hoardNow);
@@ -494,7 +514,7 @@ const reg = (k, fn) => { try { return globalShortcut.register(k, fn); } catch { 
 function bindKeys(force, want = 'alle') {
   globalShortcut.unregisterAll(); keysOn = want;
   if (TEST && !force) return;
-  const keys = Object.entries(core.state.settings.keys).filter(([a, k]) => k && (a !== 'stash' || LOOTS)), bad = [];
+  const keys = Object.entries(core.state.settings.keys).filter(([, k]) => k), bad = [];
   for (const [a, k] of keys) {
     if (want === 'aus' || want === 'app' && a !== 'app') continue;
     const item = a === 'check' || a === 'live' || a === 'stash', fn = item ? oncePerPress(ACTIONS[a], () => native.isDown(k)) : ACTIONS[a];
@@ -552,8 +572,8 @@ const synced = () => core.synced.has(core.char()?.name); // Punkte kommen aus de
 // Oeffnet eine Seite im Browser des Spielers. Im Test wird nie etwas geoeffnet.
 let openUrl = TEST ? () => {} : url => shell.openExternal(url), openInGame = TEST ? () => {} : url => openTrade(url);
 const API = {
-  boot: () => ({ ...core.boot(), planner: fs.existsSync(PLANNER()), native: native.available, pics: PICS, loot: LOOTS, version: app.getVersion() }),
-  view: () => ({ ...core.view(), keysFailed }),
+  boot: () => ({ ...core.boot(), planner: fs.existsSync(PLANNER()), native: native.available, version: app.getVersion() }),
+  view: () => ({ ...core.view(), keysFailed, pics: PICS }),
   overlay: () => overlayData(),
   tree: () => core.data.tree,
   build: id => { const b = core.builds.get(id); return b ? core.buildInfo(b, true) : null; },
@@ -667,12 +687,12 @@ app.whenReady().then(async () => {
   core = new Core(TEST ? null : readState());
   feed = new PriceFeed({ dir: path.join(DATA, 'preise'), load: TEST ? async () => { throw new Error('Im Test wird nichts geladen'); } : loader(net, app.getVersion()) }); core.money = rates; // Kurse von heute fuer die Schaetzung
   createMain(); createOverlay(); goFirst(); for (const ms of [1500, 5000]) setTimeout(TEST ? goFirst : warmUp, ms);
-  if (TEST) { require('../test/selftest').run({ app, core, main, over, card, API, push, part: PART, dir: DATA, errors: ERRORS, ACTIONS, createTray, bindKeys, keysFailed: () => keysFailed, startLog, checkItem, liveItem, switchKeys, native, setClip: f => { readClip = f; }, setOpen: f => { openUrl = f; }, setInGame: f => { openInGame = f; }, setCursor: f => { cursor = f; }, feed, openTrade, closeTrade, setShot: f => { shot = f; }, setOther: f => { other = f; }, other, setLeave: f => { leave = f; }, hoard: () => hoard, hoardOn: () => isOn(hoard), hoardNow: () => hoardNow, sums, LOOTS, tradeOn: () => tradeOn, sendCard, warmUp, showCard, showSell, hideCard, checkKey, isOn, spots, settle, refresh: refreshVisibility, PARK, SHIFT, high: w => high.get(w), maxH: () => overlayData().maxH }); return; }
+  if (TEST) { require('../test/selftest').run({ app, core, main, over, card, API, push, part: PART, dir: DATA, errors: ERRORS, ACTIONS, createTray, bindKeys, keysFailed: () => keysFailed, startLog, checkItem, liveItem, switchKeys, native, setClip: f => { readClip = f; }, setOpen: f => { openUrl = f; }, setInGame: f => { openInGame = f; }, setCursor: f => { cursor = f; }, feed, openTrade, closeTrade, setShot: f => { shot = f; }, setOther: f => { other = f; }, other, setLeave: f => { leave = f; }, hoard: () => hoard, hoardOn: () => isOn(hoard), hoardNow: () => hoardNow, sums, loot, pics: () => PICS, setPics: (x, d = path.join(__dirname, 'data')) => { PICS = x; coinDir = d; }, tradeOn: () => tradeOn, sendCard, warmUp, showCard, showSell, hideCard, checkKey, isOn, spots, settle, refresh: refreshVisibility, PARK, SHIFT, high: w => high.get(w), maxH: () => overlayData().maxH }); return; }
   createTray(); bindKeys();
   timer = setInterval(refreshVisibility, 100); // nur: ist das Spiel im Vordergrund?
   let sT = null; const again = () => { clearTimeout(sT); sT = setTimeout(() => { settle(); push(); }, 400); };
   for (const e of ['display-added', 'display-removed', 'display-metrics-changed']) screen.on(e, again); for (const e of ['resume', 'unlock-screen']) powerMonitor.on(e, again); // auch nach dem Energiesparen
   if (core.state.settings.tradeIn !== 'browser') setTimeout(() => { if (!trade) makeTrade(); }, 4000); // Fenster fuer Live-Preise schon bereitlegen, ohne etwas zu laden
-  setTimeout(makeHoard, 3000); // Vorlagen schon laden, damit der erste Druck nicht wartet
+  setTimeout(() => (loot.files() || !core.state.settings.prices ? warmHoard() : getLoot()), 3000);
   startLog().catch(oops('Logdatei', 'Logdatei'));
 });
